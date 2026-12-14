@@ -56,7 +56,7 @@ const I18N = {
         capScanned: '條掃描',
         capMissed: '條漏掉',
         capSample: '命中樣本',
-        regenSb: '重生狀態欄',
+        regenSb: '重繪',
         regenSbOk: n => `已重繪 ${n} 條訊息`,
         capRegenHint: '漏掉的條目按「重生狀態欄」重繪',
         scopeLabel: '樓層範圍（預設只看當前層）',
@@ -68,8 +68,11 @@ const I18N = {
         mark: '標記',
         marked: n => `已框起 ${n} 處`,
         markNone: '沒有可標記的變形段落',
+        hintCorr: '掃不到變形。若確定有壞掉的段落，請在訊息裡用 [correction] … [/correction] 包起來，再按「修復變形」。',
+        scanNone: '沒有候選段落',
+        foundCorr: n => `找到 ${n} 段 [correction]`, 
         wrap: '包 correction',
-        fix: '修復',
+        fix: '修復變形',
         wrapDone: n => `已包起 ${n} 段`,
         fixDone: n => `已修復 ${n} 段`,
         corrNone: '沒有 [correction] 段落',
@@ -154,7 +157,7 @@ const I18N = {
         capScanned: '条扫描',
         capMissed: '条漏掉',
         capSample: '命中样本',
-        regenSb: '重生状态栏',
+        regenSb: '重绘',
         regenSbOk: n => `已重绘 ${n} 条消息`,
         capRegenHint: '漏掉的条目按「重生状态栏」重绘',
         scopeLabel: '楼层范围（预设只看当前层）',
@@ -166,8 +169,11 @@ const I18N = {
         mark: '标记',
         marked: n => `已框起 ${n} 处`,
         markNone: '没有可标记的变形段落',
+        hintCorr: '扫不到变形。若确定有坏掉的段落，请在消息里用 [correction] … [/correction] 包起来，再按“修复变形”。',
+        scanNone: '没有候选段落',
+        foundCorr: n => `找到 ${n} 段 [correction]`, 
         wrap: '包 correction',
-        fix: '修复',
+        fix: '修复变形',
         wrapDone: n => `已包起 ${n} 段`,
         fixDone: n => `已修复 ${n} 段`,
         corrNone: '没有 [correction] 段落',
@@ -238,12 +244,12 @@ const I18N = {
         openFail: 'Regen panel error: ',
         search: 'Search world info…',
         hideDb: 'Hide entries starting with TavernDB-',
-        memLabel: 'Memory entry name',
+        memLabel: 'Memory entry',
         memPh: 'Entry name or prefix',
         memPick: 'Memory',
         memHide: 'Mask memory',
-        capTitle: 'Capture test',
-        capRun: 'Test regex',
+        capTitle: 'Check',
+        capRun: 'Test',
         capNoMatch: 'No match',
         capEmpty: 'Pick a regex first',
         capBadRef: 'replace references a missing group',
@@ -252,10 +258,10 @@ const I18N = {
         capScanned: 'scanned',
         capMissed: 'missed',
         capSample: 'Sample hit',
-        regenSb: 'Rebuild status',
+        regenSb: 'Redraw',
         regenSbOk: n => `Redrawn ${n} messages`,
         capRegenHint: 'Press Rebuild status to redraw missed ones',
-        scopeLabel: 'Floor range (default: current floor)',
+        scopeLabel: 'Floor range',
         scopePh: 'empty = current; e.g. 3 or 0-10 or all',
         deformStat: (n, bad, ok) => `${n} candidates, ${bad} deformed, ${ok} ok`,
         deformNone: 'No deformation in this range',
@@ -264,6 +270,9 @@ const I18N = {
         mark: 'Mark',
         marked: n => `Marked ${n}`,
         markNone: 'Nothing to mark',
+        hintCorr: 'No deformation detected. If you know a block is broken, wrap it in [correction] … [/correction] then press Fix.',
+        scanNone: 'No candidates',
+        foundCorr: n => `${n} [correction] block(s)`, 
         wrap: 'Wrap correction',
         fix: 'Fix',
         wrapDone: n => `Wrapped ${n}`,
@@ -274,9 +283,9 @@ const I18N = {
         pendingStat: (ok, all) => `Preview: ${ok}/${all} fixable (nothing written yet)`,
         useThis: 'Use',
         applyFix: 'Apply',
-        ctxOrig: 'Include full message as reference',
-        ctxWbSome: 'Include selected world info entries',
-        ctxWbAll: 'Include all world info (no limit)',
+        ctxOrig: 'Full message',
+        ctxWbSome: 'Selected world info',
+        ctxWbAll: 'All world info',
         ctxRefTitle: 'Reference',
         refOrig: '[Full message for reference]',
         refWb: '[World info for reference]',
@@ -416,9 +425,8 @@ async function openPanel() {
 
     html += '<div class="qrpick-right">';
     html += `<div class="qrpick-preview" id="qrpick-preview">${esc(t('previewHint'))}</div>`;
-    html += '<div class="qrpick-row"><button id="qrpick-regen">' + esc(t('regen')) + '</button><span class="qrpick-status" id="qrpick-status"></span></div>';
     html += '<div class="qrpick-cap">';
-    html += `<div class="qrpick-cap-head"><span>${esc(t('capTitle'))}</span><span class="qrpick-cap-btns"><button id="qrpick-caprun">${esc(t('capRun'))}</button><button id="qrpick-regenstatus">${esc(t('regenSb'))}</button><button id="qrpick-mark">${esc(t('mark'))}</button><button id="qrpick-fix">${esc(t('fix'))}</button></span></div>`;
+    html += `<div class="qrpick-cap-head"><span>${esc(t('capTitle'))}</span><span class="qrpick-status" id="qrpick-status"></span><span class="qrpick-cap-btns"><button id="qrpick-mark">${esc(t('mark'))}</button><button id="qrpick-fix">${esc(t('fix'))}</button></span></div>`;
     html += '<div class="qrpick-capout" id="qrpick-capout"></div>';
     html += '</div>';
     html += '</div></div>';
@@ -566,6 +574,9 @@ async function openPanel() {
             if (idx >= 0) {
                 sel.wb = idx;
                 renderWb();
+
+    /* 開面板先自動掃一次，不用手動按 */
+    setTimeout(() => { try { runCapture(); } catch (e) { /* ignore */ } }, 80);
                 show('wb', idx);
             }
         });
@@ -816,7 +827,11 @@ async function openPanel() {
     };
 
     const fixCorrection = async () => {
-        if (!lastBad.length) { window.toastr?.info?.(t('markNone')); return; }
+        let targets = lastBad.filter(x => x.seg);
+        if (!targets.length) {
+            targets = collectCorrection();
+            if (!targets.length) { window.toastr?.info?.(t('hintCorr')); return; }
+        }
         const it = sel.cregex >= 0 ? groups[0].items[sel.cregex] : null;
         if (!it) { window.toastr?.warning?.(t('capEmpty')); return; }
 
@@ -831,7 +846,7 @@ async function openPanel() {
         pending = [];
         const out = $('qrpick-capout');
 
-        for (const { i, seg } of lastBad) {
+        for (const { i, seg } of targets) {
             if (!seg || pending.some(x => x.i === i && x.seg === seg)) continue;
             say(t('fixing') + ` #${i}`);
             let good = '';
@@ -907,6 +922,21 @@ async function openPanel() {
         pending = [];
         window.toastr?.[fixed ? 'success' : 'info']?.(fixed ? t('fixDone')(fixed) : t('markNone'));
         runCapture();
+    };
+
+
+    const collectCorrection = () => {
+        const chat = getContext().chat || [];
+        const out = [];
+        scopedIdxs().forEach(i => {
+            const m = chat[i];
+            if (!m || !m.mes) return;
+            [...m.mes.matchAll(CORR_RE)].forEach(b => {
+                const inner = String(b[1] || '').trim();
+                if (inner) out.push({ i, seg: inner });
+            });
+        });
+        return out;
     };
 
     const runCapture = () => {
@@ -1012,7 +1042,14 @@ async function openPanel() {
         } else if (good.length) {
             html += `<div class="qrpick-ok">✓ ${esc(t('deformNone'))}</div>`;
         } else {
-            html += `<div class="qrpick-dim">${esc(t('capNoMatch'))}</div>`;
+            const corr = collectCorrection();
+            if (corr.length) {
+                html += `<div class="qrpick-ok">✓ ${esc(t('foundCorr')(corr.length))}</div>`;
+                html += `<div class="qrpick-hint">${esc(t('hintCorr'))}</div>`;
+            } else {
+                html += `<div class="qrpick-dim">${esc(t('capNoMatch'))}</div>`;
+                html += `<div class="qrpick-hint">${esc(t('hintCorr'))}</div>`;
+            }
         }
 
         lastBad = bad;
@@ -1027,18 +1064,7 @@ async function openPanel() {
     };
 
 
-    const regenStatus = async () => {
-        const c = getContext();
-        let n = 0;
-        (c.chat || []).forEach((m, i) => {
-            if (!m || !m.mes) return;
-            try { c.updateMessageBlock(i, m); n++; } catch (e) { /* ignore */ }
-        });
-        window.toastr?.success?.(t('regenSbOk')(n));
-    };
 
-    $('qrpick-caprun')?.addEventListener('click', runCapture);
-    $('qrpick-regenstatus')?.addEventListener('click', regenStatus);
     $('qrpick-mark')?.addEventListener('click', markDeformed);
     $('qrpick-fix')?.addEventListener('click', fixCorrection);
     $('qrpick-capout')?.addEventListener('click', ev => {
@@ -1114,35 +1140,6 @@ async function openPanel() {
         }
     });
 
-    $('qrpick-regen').addEventListener('click', async () => {
-        cfgSave(readCfg());
-        say(t('generating'));
-        try {
-            const c = getContext();
-            const msgs = c.chat || [];
-            const hist = msgs
-                .filter(m => m && m.mes && !m.is_system)
-                .map(m => ({ role: m.is_user ? 'user' : 'assistant', content: m.mes }));
-            while (hist.length && hist[hist.length - 1].role === 'assistant') hist.pop();
-            if (!hist.length) throw new Error(t('noContent'));
-            const text = await callApi(hist);
-
-            const lastAi = [...msgs].reverse().find(m => m && !m.is_user && !m.is_system);
-            if (lastAi) {
-                lastAi.mes = text;
-                const el = document.querySelector(`.mes[mesid="${msgs.indexOf(lastAi)}"] .mes_text`);
-                if (el) el.textContent = text;
-                await c.saveChat?.();
-            } else {
-                await c.executeSlashCommandsWithOptions('/sys ' + text);
-            }
-            say(t('wroteBack'));
-            toast?.success?.(t('regenOk'));
-        } catch (e) {
-            say(t('fail') + e.message);
-            toast?.error?.(t('regenFail') + e.message);
-        }
-    });
 
     const close = async apply => {
         try { dlg.close(); } catch { /* ignore */ }
@@ -1185,7 +1182,7 @@ function addButton() {
     btn.id = 'qrpick-btn';
     btn.className = 'mes_button interactable';
     btn.title = I18N[lang]?.title || '重生狀態欄';
-    btn.textContent = '🔄';
+    btn.textContent = '✨';
     btn.addEventListener('click', ev => {
         ev.preventDefault();
         ev.stopPropagation();
