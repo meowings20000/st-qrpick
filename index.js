@@ -668,7 +668,8 @@ async function openPanel() {
 
     const show = (gid, idx) => {
         const g = groups.find(x => x.id === gid);
-        const it = g?.items[idx];
+        if (!g || idx < 0) { if (previewEl) previewEl.textContent = ''; return; }
+        const it = g.items?.[idx];
         if (!it || !previewEl) { if (previewEl) previewEl.textContent = ''; return; }
         if (g.kind === 'regex') {
             previewEl.textContent = `【${t('regex')}】${it.scriptName || it.id}\n\n${it.findRegex || ''}`;
@@ -995,6 +996,14 @@ async function openPanel() {
     const runCapture = () => {
         const out = $('qrpick-capout');
         if (!out) return;
+        /* 保險：sel 無效時，若該卡有鎖定的正則就用它 */
+        if (sel.cregex < 0) {
+            const lk = localStorage.getItem(lockKey()) || '';
+            if (lk) {
+                const li = groups[0].items.findIndex(x => (x.id || x.scriptName || '') === lk);
+                if (li >= 0) sel.cregex = li;
+            }
+        }
         const it = sel.cregex >= 0 ? groups[0].items[sel.cregex] : null;
         if (!it) { out.innerHTML = `<span class="qrpick-bad">${esc(t('capEmpty'))}</span>`; return; }
 
@@ -1193,8 +1202,8 @@ async function openPanel() {
                 const targetId = g.items[idx] ? (g.items[idx].id || g.items[idx].scriptName || '') : '';
                 if (targetId !== lockedRegex) {
                     window.toastr?.warning?.(t('lockBlocked'));
-                    return;
                 }
+                return;   /* 鎖定中：既不切換也不取消 */
             }
         }
 
