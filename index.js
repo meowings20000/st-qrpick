@@ -3,6 +3,16 @@ import { saveSettingsDebounced } from '../../../../script.js';
 
 const CFG_KEY = 'qrpick_custom_api';
 const LANG_KEY = 'qrpick_lang';
+const SKIN_KEY = 'qrpick_skin';
+
+const SKINS = [
+    { id: 'violet', swatch: 'linear-gradient(135deg,#9d7bff,#7fd6ff)' },
+    { id: 'nightcat', swatch: 'linear-gradient(135deg,#2B5B84,#FFE4B5)' },
+    { id: 'sakura', swatch: 'linear-gradient(135deg,#f7dce4,#d16388)' },
+    { id: 'claude', swatch: 'linear-gradient(135deg,#35332e,#d97757)' },
+    { id: 'jade', swatch: 'linear-gradient(135deg,#18332e,#45b097)' },
+    { id: 'frost', swatch: 'linear-gradient(135deg,#38bdf8,#a5f3fc)' },
+];
 
 /* ── i18n ─────────────────────────────────────── */
 const I18N = {
@@ -26,6 +36,13 @@ const I18N = {
         modelsFail: '模型列表抓取失敗：',
         regen: '重生',
         language: '語言',
+        skinLabel: '外觀主題',
+        skin_violet: '星夜紫',
+        skin_nightcat: '夜貓星海',
+        skin_sakura: '櫻霧奶霜',
+        skin_claude: '暖墨琥珀',
+        skin_jade: '青玉竹影',
+        skin_frost: '極光玻璃',
         apply: '套用',
         close: '關閉',
         testing: '測試中…',
@@ -45,11 +62,11 @@ const I18N = {
         wb: '世界書',
         openFail: '重生狀態欄錯誤：',
         search: '搜尋世界書…',
-        hideDb: '隱藏 TavernDB- 開頭的條目',
         memLabel: '記憶條目名稱',
         memPh: '輸入條目名稱或前綴',
         memPick: '記憶',
-        memHide: '遮蔽記憶',
+        memDbBtn: '數據庫',
+        memHide: '遮蔽記憶條目',
         capTitle: 'Capture 測試',
         capRun: '測試正則',
         capNoMatch: '沒有匹配',
@@ -138,6 +155,13 @@ const I18N = {
         modelsFail: '模型列表抓取失败：',
         regen: '重生',
         language: '语言',
+        skinLabel: '外观主题',
+        skin_violet: '星夜紫',
+        skin_nightcat: '夜猫星海',
+        skin_sakura: '樱雾奶霜',
+        skin_claude: '暖墨琥珀',
+        skin_jade: '青玉竹影',
+        skin_frost: '极光玻璃',
         apply: '应用',
         close: '关闭',
         testing: '测试中…',
@@ -157,11 +181,11 @@ const I18N = {
         wb: '世界书',
         openFail: '重生状态栏错误：',
         search: '搜索世界书…',
-        hideDb: '隐藏 TavernDB- 开头的条目',
         memLabel: '记忆条目名称',
         memPh: '输入条目名称或前缀',
         memPick: '记忆',
-        memHide: '遮蔽记忆',
+        memDbBtn: '数据库',
+        memHide: '遮蔽记忆条目',
         capTitle: 'Capture 测试',
         capRun: '测试正则',
         capNoMatch: '没有匹配',
@@ -250,6 +274,13 @@ const I18N = {
         modelsFail: 'Model list failed: ',
         regen: 'Regen',
         language: 'Language',
+        skinLabel: 'Theme Skin',
+        skin_violet: 'Starlight',
+        skin_nightcat: 'Night Cat',
+        skin_sakura: 'Sakura Milk',
+        skin_claude: 'Terracotta',
+        skin_jade: 'Celadon Jade',
+        skin_frost: 'Aurora Frost',
         apply: 'Apply',
         close: 'Close',
         testing: 'Testing…',
@@ -269,11 +300,11 @@ const I18N = {
         wb: 'World Info',
         openFail: 'Regen panel error: ',
         search: 'Search world info…',
-        hideDb: 'Hide entries starting with TavernDB-',
         memLabel: 'Memory entry',
         memPh: 'Entry name or prefix',
         memPick: 'Memory',
-        memHide: 'Mask memory',
+        memDbBtn: 'Database',
+        memHide: 'Mask memory entries',
         capTitle: 'Check',
         capRun: 'Test',
         capNoMatch: 'No match',
@@ -344,21 +375,96 @@ const I18N = {
     },
 };
 
-let lang = localStorage.getItem(LANG_KEY) || 'zh';
+function ensureExtStore() {
+    if (!extension_settings) return null;
+    if (!extension_settings.qrpick || typeof extension_settings.qrpick !== 'object') {
+        extension_settings.qrpick = {};
+    }
+    if (!extension_settings.qrpick.kv || typeof extension_settings.qrpick.kv !== 'object') {
+        extension_settings.qrpick.kv = {};
+    }
+    return extension_settings.qrpick.kv;
+}
+
+function storeGet(key) {
+    const kv = ensureExtStore();
+    if (kv && Object.prototype.hasOwnProperty.call(kv, key) && kv[key] !== undefined && kv[key] !== null) {
+        return String(kv[key]);
+    }
+    let localVal = null;
+    try {
+        localVal = localStorage.getItem(key);
+    } catch { /* ignore */ }
+    if (localVal !== null && localVal !== undefined && kv) {
+        kv[key] = String(localVal);
+        try { saveSettingsDebounced?.(); } catch { /* ignore */ }
+    }
+    return localVal;
+}
+
+function storeSet(key, val) {
+    const str = String(val ?? '');
+    try {
+        localStorage.setItem(key, str);
+    } catch { /* ignore */ }
+    const kv = ensureExtStore();
+    if (kv && kv[key] !== str) {
+        kv[key] = str;
+        try { saveSettingsDebounced?.(); } catch { /* ignore */ }
+    }
+}
+
+function storeDel(key) {
+    try {
+        localStorage.removeItem(key);
+    } catch { /* ignore */ }
+    const kv = ensureExtStore();
+    if (kv && Object.prototype.hasOwnProperty.call(kv, key)) {
+        delete kv[key];
+        try { saveSettingsDebounced?.(); } catch { /* ignore */ }
+    }
+}
+
+let lang = storeGet(LANG_KEY) || 'zh';
 const t = key => I18N[lang]?.[key] ?? I18N.zh[key] ?? key;
 
 /* ── config ───────────────────────────────────── */
 function cfgLoad() {
+    let local = {};
     try {
-        return Object.assign({ base: '', key: '', model: '' }, JSON.parse(localStorage.getItem(CFG_KEY) || '{}'));
+        local = JSON.parse(localStorage.getItem(CFG_KEY) || '{}') || {};
     } catch {
-        return { base: '', key: '', model: '' };
+        local = {};
     }
+    const remote = extension_settings?.qrpick?.api || {};
+    const merged = {
+        base: remote.base || local.base || '',
+        key: remote.key || local.key || '',
+        model: remote.model || local.model || '',
+    };
+    if ((merged.base || merged.key || merged.model) && (!remote.base && !remote.key && !remote.model)) {
+        cfgSave(merged);
+    }
+    return merged;
 }
 
 function cfgSave(cfg) {
+    const clean = {
+        base: String(cfg?.base ?? '').trim().replace(/\/+$/, ''),
+        model: String(cfg?.model ?? '').trim(),
+        key: String(cfg?.key ?? '').trim(),
+    };
     try {
-        localStorage.setItem(CFG_KEY, JSON.stringify(cfg));
+        localStorage.setItem(CFG_KEY, JSON.stringify(clean));
+    } catch { /* ignore */ }
+    try {
+        if (extension_settings) {
+            if (!extension_settings.qrpick || typeof extension_settings.qrpick !== 'object') {
+                extension_settings.qrpick = {};
+            }
+            extension_settings.qrpick.api = clean;
+            saveSettingsDebounced?.();
+        }
     } catch { /* ignore */ }
 }
 
@@ -396,7 +502,10 @@ function getCurrentWorld() {
 }
 
 /* ── panel ────────────────────────────────────── */
-async function openPanel() {
+async function openPanel(openSettings = false) {
+    lang = storeGet(LANG_KEY) || lang || 'zh';
+    let curSkin = storeGet(SKIN_KEY) || 'violet';
+    if (!SKINS.some(s => s.id === curSkin)) curSkin = 'violet';
     const ctx = getContext();
     const toast = window.toastr;
 
@@ -424,22 +533,35 @@ async function openPanel() {
     for (const g of groups) sel[g.id] = g.items.findIndex(i => g.on(i));
 
     /* 世界書鎖定 */
-    const lockedWb = localStorage.getItem(lockKey() + '::wb') || '';
+    const lockedWb = storeGet(lockKey() + '::wb') || '';
     if (lockedWb) {
         const wi = wbEntries.findIndex(e => String(e.uid) === lockedWb);
         if (wi >= 0) sel.wb = wi;
     }
 
     /* 有鎖定的正則就優先用它 */
-    const lockedRegex = localStorage.getItem(lockKey()) || '';
+    const lockedRegex = storeGet(lockKey()) || '';
     if (lockedRegex) {
         const li = groups[0].items.findIndex(it => (it.id || it.scriptName || '') === lockedRegex);
         if (li >= 0) sel.cregex = li;
     }
 
+    /* 舊版 hide_db 無痛遷移至記憶數據庫模式 */
+    if (storeGet('qrpick_hide_db') === '1') {
+        if (!storeGet('qrpick_mem_name')) {
+            storeSet('qrpick_mem_name', 'TavernDB-');
+            storeSet('qrpick_mem_is_db', '1');
+        }
+        storeSet('qrpick_hide_mem', '1');
+        storeDel('qrpick_hide_db');
+    }
+
+    const isDbPattern = s => /^tavern\s*db-?$/i.test(String(s || '').trim());
+    const initMemVal = storeGet('qrpick_mem_name') || '';
+    const initMemIsDb = storeGet('qrpick_mem_is_db') === '1' || isDbPattern(initMemVal);
     /* 世界書參考選項互斥（避免兩個同時亮） */
-    if (localStorage.getItem('qrpick_ctx_wbsome') === '1' && localStorage.getItem('qrpick_ctx_wball') === '1') {
-        localStorage.removeItem('qrpick_ctx_wbsome');
+    if (storeGet('qrpick_ctx_wbsome') === '1' && storeGet('qrpick_ctx_wball') === '1') {
+        storeDel('qrpick_ctx_wbsome');
     }
 
     const cfg = cfgLoad();
@@ -464,7 +586,7 @@ async function openPanel() {
     html += '<div class="qrpick-group" id="qrpick-group-regex">';
     {
         const g = groups[0];
-        const lockedId = localStorage.getItem(lockKey()) || '';
+        const lockedId = storeGet(lockKey()) || '';
         const curId = sel.cregex >= 0 ? (g.items[sel.cregex]?.id || g.items[sel.cregex]?.scriptName || '') : '';
         const isLocked = lockedId && lockedId === curId;
         html += `<div class="qrpick-sec qrpick-sec-row">${esc(g.label)} (${g.items.length})`
@@ -474,7 +596,7 @@ async function openPanel() {
         g.items.forEach((it, i) => {
             const on = sel[g.id] === i;
             const label = it.scriptName || it.id || `#${i}`;
-            const lockId = localStorage.getItem(lockKey()) || '';
+            const lockId = storeGet(lockKey()) || '';
             const thisId = it.id || it.scriptName || '';
             const dim = lockId && !on && thisId !== lockId;
             html += `<div class="qrpick-item ${on ? 'on-regex' : ''}${dim ? ' qrpick-locked-dim' : ''}" data-g="${g.id}" data-i="${i}">${on ? '●' : '○'} ${esc(label)}</div>`;
@@ -485,7 +607,7 @@ async function openPanel() {
     html += '<div class="qrpick-group" id="qrpick-group-wb">';
     {
         const g = groups[1];
-        const wbLocked = localStorage.getItem(lockKey() + '::wb') || '';
+        const wbLocked = storeGet(lockKey() + '::wb') || '';
         const curWbUid = sel.wb >= 0 && wbEntries[sel.wb] ? String(wbEntries[sel.wb].uid) : '';
         const wbIsLocked = wbLocked && wbLocked === curWbUid;
         html += `<div class="qrpick-sec qrpick-sec-row"><span>${esc(g.label)} <span class="qrpick-wbcount" id="qrpick-wbcount"></span></span>`
@@ -493,8 +615,6 @@ async function openPanel() {
             + (wbIsLocked ? '🔒 ' + esc(t('lockedOn')) : '🔓 ' + esc(t('lock'))) + '</button></div>';
         html += '<div class="qrpick-wbtools">';
         html += `<input id="qrpick-wbsearch" placeholder="${esc(t('search'))}">`;
-        html += `<button id="qrpick-wbtoggle" title="${esc(t('hideDb'))}">DB</button>`;
-        html += `<button id="qrpick-memhide" title="${esc(t('memHide'))}">👁</button>`;
         html += '</div>';
         html += '<div id="qrpick-wblist"></div>';
     }
@@ -509,8 +629,8 @@ async function openPanel() {
     html += '</div>';
     html += '</div></div>';
 
-    /* 設定抽屜（預設隱藏）：API + 語言 */
-    html += '<div class="qrpick-settings" id="qrpick-settings" style="display:none">';
+    /* 設定抽屜（預設隱藏）：API + 外觀 + 語言 */
+    html += `<div class="qrpick-settings" id="qrpick-settings" style="display:${openSettings ? 'flex' : 'none'}">`;
     html += `<div class="qrpick-settings-head"><span>${esc(t('settings'))}</span><span class="qrpick-settings-close" id="qrpick-settings-close">✕</span></div>`;
     html += `<div class="qrpick-set-title">${esc(t('apiSection'))}</div>`;
     html += `<input id="qrpick-base" placeholder="${esc(t('baseUrl'))}" value="${esc(cfg.base)}">`;
@@ -522,14 +642,26 @@ async function openPanel() {
     html += `<input id="qrpick-key" type="password" placeholder="${esc(t('apiKey'))}" value="${esc(cfg.key)}">`;
     html += `<div class="qrpick-row"><button id="qrpick-test">${esc(t('test'))}</button></div>`;
     html += `<div class="qrpick-set-title" style="margin-top:10px">${esc(t('scopeLabel'))}</div>`;
-    html += `<input id="qrpick-scope" placeholder="${esc(t('scopePh'))}" value="${esc(localStorage.getItem('qrpick_scope') || '')}">`;
+    html += `<input id="qrpick-scope" placeholder="${esc(t('scopePh'))}" value="${esc(storeGet('qrpick_scope') || '')}">`;
     html += `<div class="qrpick-set-title" style="margin-top:10px">${esc(t('memLabel'))}</div>`;
-    html += `<input id="qrpick-mem" placeholder="${esc(t('memPh'))}" value="${esc(localStorage.getItem('qrpick_mem_name') || '')}">`;
+    html += '<div class="qrpick-modelrow">';
+    html += `<input id="qrpick-mem" placeholder="${esc(t('memPh'))}" value="${esc(initMemIsDb && !initMemVal ? 'TavernDB-' : initMemVal)}">`;
+    html += `<button id="qrpick-mem-db" type="button" class="${initMemIsDb ? 'active' : ''}">${esc(t('memDbBtn'))}</button>`;
+    html += '</div>';
+    html += `<label class="qrpick-check"><input type="checkbox" id="qrpick-mem-mask"${storeGet('qrpick_hide_mem') === '1' ? ' checked' : ''}> ${esc(t('memHide'))}</label>`;
     html += `<div class="qrpick-set-title" style="margin-top:10px">${esc(t('ctxRefTitle'))}</div>`;
-    html += `<label class="qrpick-check"><input type="checkbox" id="qrpick-ctx-orig"${localStorage.getItem('qrpick_ctx_orig') === '1' ? ' checked' : ''}> ${esc(t('ctxOrig'))}</label>`;
-    const wbref = localStorage.getItem('qrpick_wbref') || 'none';
+    html += `<label class="qrpick-check"><input type="checkbox" id="qrpick-ctx-orig"${storeGet('qrpick_ctx_orig') === '1' ? ' checked' : ''}> ${esc(t('ctxOrig'))}</label>`;
+    const wbref = storeGet('qrpick_wbref') || 'none';
     html += `<label class="qrpick-check"><input type="checkbox" id="qrpick-ctx-wbsome"${wbref === 'some' ? ' checked' : ''}> ${esc(t('ctxWbSome'))}</label>`;
     html += `<label class="qrpick-check"><input type="checkbox" id="qrpick-ctx-wball"${wbref === 'all' ? ' checked' : ''}> ${esc(t('ctxWbAll'))}</label>`;
+    html += `<div class="qrpick-set-title" style="margin-top:10px">${esc(t('skinLabel'))}</div>`;
+    html += '<div class="qrpick-skins">';
+    SKINS.forEach(s => {
+        html += `<button type="button" class="qrpick-skinbtn ${curSkin === s.id ? 'active' : ''}" data-skin="${s.id}">`
+            + `<span class="qrpick-swatch" style="background:${s.swatch}"></span>`
+            + `<span>${esc(t('skin_' + s.id))}</span></button>`;
+    });
+    html += '</div>';
     html += `<div class="qrpick-set-title" style="margin-top:10px">${esc(t('language'))}</div>`;
     html += '<div class="qrpick-lang">';
     html += `<button class="qrpick-langbtn ${lang === 'zh' ? 'active' : ''}" data-lang="zh">繁體</button>`;
@@ -541,8 +673,10 @@ async function openPanel() {
 
     const dlg = document.createElement('dialog');
     dlg.id = 'qrpick-dialog';
+    dlg.dataset.skin = curSkin;
     const panel = document.createElement('div');
     panel.className = 'qrpick-panel';
+    panel.dataset.skin = curSkin;
     panel.innerHTML = html;
     dlg.appendChild(panel);
     document.body.appendChild(dlg);
@@ -552,46 +686,75 @@ async function openPanel() {
     const previewEl = $('qrpick-preview');
     const statusEl = $('qrpick-status');
     const settingsEl = $('qrpick-settings');
+    if (openSettings) $('qrpick-gear')?.classList.add('active');
 
     $('qrpick-gear').addEventListener('click', () => {
         const open = settingsEl.style.display !== 'none';
+        if (open) saveCfg();
         settingsEl.style.display = open ? 'none' : 'flex';
         $('qrpick-gear').classList.toggle('active', !open);
     });
 
     $('qrpick-settings-close')?.addEventListener('click', () => {
+        saveCfg();
         settingsEl.style.display = 'none';
         $('qrpick-gear').classList.remove('active');
     });
 
-    panel.querySelectorAll('.qrpick-langbtn').forEach(btn => {
+    panel.querySelectorAll('.qrpick-skinbtn').forEach(btn => {
         btn.addEventListener('click', () => {
-            lang = btn.dataset.lang;
-            localStorage.setItem(LANG_KEY, lang);
-            dlg.remove();
-            openPanel();
+            const nextSkin = btn.dataset.skin;
+            if (!nextSkin) return;
+            curSkin = nextSkin;
+            storeSet(SKIN_KEY, curSkin);
+            dlg.dataset.skin = curSkin;
+            panel.dataset.skin = curSkin;
+            panel.querySelectorAll('.qrpick-skinbtn').forEach(b => b.classList.toggle('active', b.dataset.skin === curSkin));
         });
     });
 
-    /* ── 世界書搜尋 / 隱藏 TavernDB- ── */
+    panel.querySelectorAll('.qrpick-langbtn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            saveCfg();
+            lang = btn.dataset.lang;
+            storeSet(LANG_KEY, lang);
+            dlg.remove();
+            openPanel(true);
+        });
+    });
+
+    /* ── 世界書搜尋 / 記憶遮蔽（含數據庫 TavernDB- 模式） ── */
     let wbQuery = '';
-    let hideDb = false;
     const wbListEl = $('qrpick-wblist');
     const wbCountEl = $('qrpick-wbcount');
     const wbSearchEl = $('qrpick-wbsearch');
-    const wbToggleEl = $('qrpick-wbtoggle');
 
-    let hideMem = false;
+    let hideMem = storeGet('qrpick_hide_mem') === '1';
+    let memIsDb = initMemIsDb;
+    const wbPickedKey = () => 'qrpick_wbpicked::' + (wbName || lockKey());
     const wbPicked = new Set();
+    try {
+        const savedUids = new Set(JSON.parse(storeGet(wbPickedKey()) || '[]').map(String));
+        wbEntries.forEach((e, idx) => {
+            if (e && savedUids.has(String(e.uid))) wbPicked.add(idx);
+        });
+    } catch { /* ignore */ }
+    const saveWbPicked = () => {
+        const uids = [...wbPicked].map(idx => wbEntries[idx] ? String(wbEntries[idx].uid) : '').filter(Boolean);
+        storeSet(wbPickedKey(), JSON.stringify(uids));
+    };
 
     const isDbEntry = e => {
         const name = String(e.comment || e.key?.[0] || '');
         return /^tavern\s*db/i.test(name) || /^taverndb/i.test(name);
     };
 
-    const memName = () => (localStorage.getItem('qrpick_mem_name') || '').trim().toLowerCase();
+    const memName = () => (storeGet('qrpick_mem_name') || '').trim().toLowerCase();
 
     const isMemEntry = e => {
+        if (memIsDb || isDbPattern(storeGet('qrpick_mem_name'))) {
+            return isDbEntry(e);
+        }
         const q = memName();
         if (!q) return false;
         const name = String(e.comment || e.key?.[0] || '').toLowerCase();
@@ -605,7 +768,6 @@ async function openPanel() {
         const shown = [];
         g.items.forEach((it, i) => {
             const name = String(it.comment || it.key?.[0] || `#${it.uid}`);
-            if (hideDb && isDbEntry(it)) return;
             if (hideMem && isMemEntry(it)) return;
             if (q && !name.toLowerCase().includes(q) && !String(it.content || '').toLowerCase().includes(q)) return;
             shown.push({ it, i, name });
@@ -619,7 +781,7 @@ async function openPanel() {
             const on = sel.wb === i;
             const star = isMemEntry(it) ? '<span class="qrpick-star">★</span> ' : '';
             const picked = wbPicked.has(i) ? ' checked' : '';
-            const multi = localStorage.getItem('qrpick_wbref') === 'some';
+            const multi = storeGet('qrpick_wbref') === 'some';
             const ck = multi ? `<input type="checkbox" class="qrpick-wbck" data-i="${i}"${picked} title="${esc(t('ctxWbSome'))}"> ` : '';
             return `<div class="qrpick-item ${on ? 'on-wb' : ''}" data-g="wb" data-i="${i}">`
                 + ck + `${on ? '●' : '○'} ${star}${esc(name)}</div>`;
@@ -630,67 +792,74 @@ async function openPanel() {
         wbSearchEl.addEventListener('input', () => { wbQuery = wbSearchEl.value; renderWb(); });
         wbSearchEl.addEventListener('keydown', e => e.stopPropagation());
     }
-    if (wbToggleEl) {
-        wbToggleEl.addEventListener('click', () => {
-            hideDb = !hideDb;
-            wbToggleEl.classList.toggle('active', hideDb);
-            renderWb();
-        });
-    }
 
-    const memHideEl = $('qrpick-memhide');
-    if (memHideEl) {
-        memHideEl.addEventListener('click', () => {
-            if (!memName()) {
-                window.toastr?.warning?.(t('memPh'));
-                settingsEl.style.display = 'flex';
-                $('qrpick-gear').classList.add('active');
-                $('qrpick-mem')?.focus();
-                return;
-            }
-            hideMem = !hideMem;
-            memHideEl.classList.toggle('active', hideMem);
-            renderWb();
-        });
-        memHideEl.addEventListener('dblclick', () => {
-            if (!memName()) return;
-            const idx = groups[1].items.findIndex(it => isMemEntry(it));
-            if (idx >= 0) {
-                sel.wb = idx;
-                renderWb();
+    const setHideMem = val => {
+        hideMem = !!val;
+        storeSet('qrpick_hide_mem', hideMem ? '1' : '');
+        const memCk = $('qrpick-mem-mask');
+        if (memCk) memCk.checked = hideMem;
+        renderWb();
+    };
 
-                show('wb', idx);
+    $('qrpick-mem-mask')?.addEventListener('change', ev => setHideMem(ev.currentTarget.checked));
+    $('qrpick-mem-db')?.addEventListener('click', () => {
+        const memEl = $('qrpick-mem');
+        const dbBtn = $('qrpick-mem-db');
+        if (!memIsDb) {
+            const curVal = (memEl?.value || '').trim();
+            if (curVal && !isDbPattern(curVal)) {
+                storeSet('qrpick_mem_custom_bak', curVal);
             }
-        });
-    }
+            memIsDb = true;
+            storeSet('qrpick_mem_is_db', '1');
+            storeSet('qrpick_mem_name', 'TavernDB-');
+            if (memEl) memEl.value = 'TavernDB-';
+            dbBtn?.classList.add('active');
+        } else {
+            memIsDb = false;
+            storeSet('qrpick_mem_is_db', '');
+            const bak = storeGet('qrpick_mem_custom_bak') || '';
+            storeSet('qrpick_mem_name', bak);
+            if (memEl) memEl.value = bak;
+            dbBtn?.classList.remove('active');
+        }
+        renderWb();
+    });
     renderWb();
 
     const ctxOrigEl = $('qrpick-ctx-orig');
-    if (ctxOrigEl) ctxOrigEl.addEventListener('change', () => localStorage.setItem('qrpick_ctx_orig', ctxOrigEl.checked ? '1' : ''));
+    if (ctxOrigEl) ctxOrigEl.addEventListener('change', () => storeSet('qrpick_ctx_orig', ctxOrigEl.checked ? '1' : ''));
 
     const setWbref = v => {
-        localStorage.setItem('qrpick_wbref', v);
+        storeSet('qrpick_wbref', v);
         const a = $('qrpick-ctx-wbsome'), b = $('qrpick-ctx-wball');
         if (a) a.checked = v === 'some';
         if (b) b.checked = v === 'all';
+        renderWb();
     };
     $('qrpick-ctx-wbsome')?.addEventListener('change', () => setWbref($('qrpick-ctx-wbsome').checked ? 'some' : 'none'));
     $('qrpick-ctx-wball')?.addEventListener('change', () => setWbref($('qrpick-ctx-wball').checked ? 'all' : 'none'));
 
     const scopeInput = $('qrpick-scope');
     if (scopeInput) {
-        scopeInput.addEventListener('input', () => {
-            localStorage.setItem('qrpick_scope', scopeInput.value.trim());
-        });
+        const onScope = () => storeSet('qrpick_scope', scopeInput.value.trim());
+        scopeInput.addEventListener('input', onScope);
+        scopeInput.addEventListener('change', onScope);
         scopeInput.addEventListener('keydown', e => e.stopPropagation());
     }
 
     const memInput = $('qrpick-mem');
     if (memInput) {
-        memInput.addEventListener('input', () => {
-            localStorage.setItem('qrpick_mem_name', memInput.value);
+        const onMem = () => {
+            const val = memInput.value;
+            storeSet('qrpick_mem_name', val);
+            memIsDb = isDbPattern(val);
+            storeSet('qrpick_mem_is_db', memIsDb ? '1' : '');
+            $('qrpick-mem-db')?.classList.toggle('active', memIsDb);
             renderWb();
-        });
+        };
+        memInput.addEventListener('input', onMem);
+        memInput.addEventListener('change', onMem);
         memInput.addEventListener('keydown', e => e.stopPropagation());
     }
 
@@ -728,7 +897,7 @@ async function openPanel() {
         const c = getContext();
         const chat = c.chat || [];
         const rows = [];
-        const scope = (localStorage.getItem('qrpick_scope') || '').trim().toLowerCase();
+        const scope = (storeGet('qrpick_scope') || '').trim().toLowerCase();
         let idxs = [];
         if (!scope) {
             idxs = chat.length ? [chat.length - 1] : [];
@@ -804,7 +973,7 @@ async function openPanel() {
     /* ── 共用：依範圍取樓層索引 ── */
     const scopedIdxs = () => {
         const chat = (getContext().chat) || [];
-        const scope = (localStorage.getItem('qrpick_scope') || '').trim().toLowerCase();
+        const scope = (storeGet('qrpick_scope') || '').trim().toLowerCase();
         let idxs = [];
         if (!scope) idxs = chat.length ? [chat.length - 1] : [];
         else if (scope === 'all') idxs = chat.map((_, i) => i);
@@ -882,11 +1051,11 @@ async function openPanel() {
     let pending = [];
 
     const buildExtra = async (msgIdx) => {
-        const wantOrig = localStorage.getItem('qrpick_ctx_orig') === '1';
-        const wbref = localStorage.getItem('qrpick_wbref') || 'none';
+        const wantOrig = storeGet('qrpick_ctx_orig') === '1';
+        const wbref = storeGet('qrpick_wbref') || 'none';
         const wantSome = wbref === 'some';
         const wantAll = wbref === 'all';
-        if (!wantOrig && !wantWb && !wbEntries.length) return '';
+        if (!wantOrig && !wantSome && !wantAll && !wbEntries.length) return '';
 
         const NL = String.fromCharCode(10);
         let out = '';
@@ -1044,7 +1213,7 @@ async function openPanel() {
         if (!out) return;
         /* 保險：sel 無效時，若該卡有鎖定的正則就用它 */
         if (sel.cregex < 0) {
-            const lk = localStorage.getItem(lockKey()) || '';
+            const lk = storeGet(lockKey()) || '';
             if (lk) {
                 const li = groups[0].items.findIndex(x => (x.id || x.scriptName || '') === lk);
                 if (li >= 0) sel.cregex = li;
@@ -1086,7 +1255,7 @@ async function openPanel() {
 
         const c = getContext();
         const chat = c.chat || [];
-        const scope = (localStorage.getItem('qrpick_scope') || '').trim().toLowerCase();
+        const scope = (storeGet('qrpick_scope') || '').trim().toLowerCase();
         let idxs = [];
         if (!scope) idxs = chat.length ? [chat.length - 1] : [];
         else if (scope === 'all') idxs = chat.map((_, i) => i);
@@ -1185,15 +1354,15 @@ async function openPanel() {
         if (sel.cregex < 0 || !g.items[sel.cregex]) { window.toastr?.warning?.(t('lockNone')); return; }
         const it = g.items[sel.cregex];
         const id = it.id || it.scriptName || '';
-        const cur = localStorage.getItem(lockKey()) || '';
+        const cur = storeGet(lockKey()) || '';
         const btn = ev.currentTarget;
         if (cur === id) {
-            localStorage.removeItem(lockKey());
+            storeDel(lockKey());
             btn.classList.remove('active');
             btn.textContent = '🔓 ' + t('lock');
             window.toastr?.info?.(t('unlock'));
         } else {
-            localStorage.setItem(lockKey(), id);
+            storeSet(lockKey(), id);
             btn.classList.add('active');
             btn.textContent = '🔒 ' + t('lockedOn');
             window.toastr?.success?.(t('lockedOn') + ': ' + (it.scriptName || it.id));
@@ -1205,15 +1374,15 @@ async function openPanel() {
         if (sel.wb < 0 || !wbEntries[sel.wb]) { window.toastr?.warning?.(t('lockNone')); return; }
         const uid = String(wbEntries[sel.wb].uid);
         const k = lockKey() + '::wb';
-        const cur = localStorage.getItem(k) || '';
+        const cur = storeGet(k) || '';
         const btn = ev.currentTarget;
         if (cur === uid) {
-            localStorage.removeItem(k);
+            storeDel(k);
             btn.classList.remove('active');
             btn.textContent = '🔓 ' + t('lock');
             window.toastr?.info?.(t('unlock'));
         } else {
-            localStorage.setItem(k, uid);
+            storeSet(k, uid);
             btn.classList.add('active');
             btn.textContent = '🔒 ' + t('lockedOn');
             window.toastr?.success?.(t('lockedOn') + ': ' + (wbEntries[sel.wb].comment || wbEntries[sel.wb].key?.[0] || uid));
@@ -1230,10 +1399,11 @@ async function openPanel() {
 
     panel.querySelector('.qrpick-list').addEventListener('click', ev => {
         const ck = ev.target.closest('.qrpick-wbck');
-        if (ck && localStorage.getItem('qrpick_wbref') === 'some') {
+        if (ck && storeGet('qrpick_wbref') === 'some') {
             ev.stopPropagation();
             const i = Number(ck.dataset.i);
             if (ck.checked) wbPicked.add(i); else wbPicked.delete(i);
+            saveWbPicked();
             return;
         }
         const el = ev.target.closest('.qrpick-item');
@@ -1242,11 +1412,12 @@ async function openPanel() {
         const idx = Number(el.dataset.i);
         const g = groups.find(x => x.id === gid);
 
-        if (gid === 'cregex' && lockedRegex) {
+        const curRegexLock = storeGet(lockKey()) || '';
+        if (gid === 'cregex' && curRegexLock) {
             const curId = g.items[sel.cregex] ? (g.items[sel.cregex].id || g.items[sel.cregex].scriptName || '') : '';
-            if (curId === lockedRegex) {
+            if (curId === curRegexLock) {
                 const targetId = g.items[idx] ? (g.items[idx].id || g.items[idx].scriptName || '') : '';
-                if (targetId !== lockedRegex) {
+                if (targetId !== curRegexLock) {
                     window.toastr?.warning?.(t('lockBlocked'));
                 }
                 return;   /* 鎖定中：既不切換也不取消 */
@@ -1255,7 +1426,7 @@ async function openPanel() {
 
         sel[gid] = sel[gid] === idx ? -1 : idx;
         if (gid === 'wb') {
-            const wbLocked = localStorage.getItem(lockKey() + '::wb') || '';
+            const wbLocked = storeGet(lockKey() + '::wb') || '';
             if (wbLocked) {
                 const cur = wbEntries[sel.wb] ? String(wbEntries[sel.wb].uid) : '';
                 const target = wbEntries[idx] ? String(wbEntries[idx].uid) : '';
@@ -1281,11 +1452,30 @@ async function openPanel() {
     if (groups[0].items.length === 0 && groups[1].items.length) show('wb', sel.wb);
 
     const readCfg = () => ({
-        base: ($('qrpick-base').value || '').trim().replace(/\/+$/, ''),
-        model: ($('qrpick-model').value || '').trim(),
-        key: ($('qrpick-key').value || '').trim(),
+        base: ($('qrpick-base')?.value || '').trim().replace(/\/+$/, ''),
+        model: ($('qrpick-model')?.value || '').trim(),
+        key: ($('qrpick-key')?.value || '').trim(),
     });
+    const saveCfg = () => {
+        cfgSave(readCfg());
+        if ($('qrpick-mem')) {
+            const val = $('qrpick-mem').value;
+            storeSet('qrpick_mem_name', val);
+            storeSet('qrpick_mem_is_db', isDbPattern(val) || memIsDb ? '1' : '');
+        }
+        if ($('qrpick-mem-mask')) storeSet('qrpick_hide_mem', $('qrpick-mem-mask').checked ? '1' : '');
+        if ($('qrpick-scope')) storeSet('qrpick_scope', $('qrpick-scope').value.trim());
+        if ($('qrpick-ctx-orig')) storeSet('qrpick_ctx_orig', $('qrpick-ctx-orig').checked ? '1' : '');
+    };
     const say = msg => { if (statusEl) statusEl.textContent = msg; };
+
+    ['qrpick-base', 'qrpick-model', 'qrpick-key'].forEach(id => {
+        const el = $(id);
+        if (!el) return;
+        el.addEventListener('input', saveCfg);
+        el.addEventListener('change', saveCfg);
+        el.addEventListener('keydown', e => e.stopPropagation());
+    });
 
     const callApi = async messages => {
         const c = readCfg();
@@ -1318,7 +1508,10 @@ async function openPanel() {
                 dl.innerHTML = arr.map(m => `<div class="qrpick-modelopt" data-m="${esc(m)}">${esc(m)}</div>`).join('');
                 dl.style.display = arr.length ? 'block' : 'none';
             }
-            if (arr.length && !readCfg().model) $('qrpick-model').value = arr[0];
+            if (arr.length && !readCfg().model) {
+                $('qrpick-model').value = arr[0];
+            }
+            saveCfg();
             say(t('modelsOk')(arr.length));
             window.toastr?.success?.(t('modelsOk')(arr.length));
         } catch (e) {
@@ -1368,6 +1561,7 @@ async function openPanel() {
 
 
     const close = async () => {
+        saveCfg();
         try { dlg.close(); } catch { /* ignore */ }
         dlg.remove();
     };

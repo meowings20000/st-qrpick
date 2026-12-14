@@ -1432,3 +1432,581 @@ mark.qrpick-mark {
     cursor: pointer;
 }
 
+/* ── 勾選框統一修復：消除酒館原生 ::before 與美化主題 SVG 疊加造成的雙重打勾（兩個 ✓），並防止手機版 input padding 撐大 ── */
+#qrpick-dialog .qrpick-panel input[type="checkbox"] {
+    -webkit-appearance: none !important;
+    -moz-appearance: none !important;
+    appearance: none !important;
+    width: 18px !important;
+    height: 18px !important;
+    min-width: 18px !important;
+    min-height: 18px !important;
+    max-width: 18px !important;
+    max-height: 18px !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    flex: 0 0 18px !important;
+    display: inline-grid !important;
+    place-content: center !important;
+    box-sizing: border-box !important;
+    border-radius: 5px !important;
+    border: 1.5px solid rgba(183, 156, 255, .45) !important;
+    background-color: rgba(0, 0, 0, .38) !important;
+    background-image: none !important;
+    box-shadow: none !important;
+    outline: none !important;
+    filter: none !important;
+    transform: none !important;
+    cursor: pointer !important;
+    vertical-align: middle !important;
+    transition: background-color .15s ease, border-color .15s ease, box-shadow .15s ease !important;
+}
+
+#qrpick-dialog .qrpick-panel input.qrpick-wbck[type="checkbox"] {
+    margin: 0 5px 0 0 !important;
+}
+
+#qrpick-dialog .qrpick-panel input[type="checkbox"]:hover {
+    border-color: rgba(183, 156, 255, .85) !important;
+}
+
+#qrpick-dialog .qrpick-panel input[type="checkbox"]::before,
+#qrpick-dialog .qrpick-panel input[type="checkbox"]::after {
+    content: none !important;
+    display: none !important;
+}
+
+#qrpick-dialog .qrpick-panel input[type="checkbox"]:checked {
+    background-color: #7c5cff !important;
+    border-color: #b79cff !important;
+    box-shadow: 0 0 8px rgba(157, 123, 255, .35) !important;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='M3.2 8.3L6.6 11.6L12.8 4.6' stroke='%23ffffff' stroke-width='2.3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") !important;
+    background-size: 78% 78% !important;
+    background-position: center !important;
+    background-repeat: no-repeat !important;
+}
+
+/* ── 設置頁「數據庫」模式切換按鈕高亮樣式 ── */
+#qrpick-mem-db.active {
+    background: rgba(157, 123, 255, .55) !important;
+    border-color: rgba(183, 156, 255, .95) !important;
+    color: #fff !important;
+    box-shadow: 0 0 0 1px rgba(157, 123, 255, .85), 0 2px 8px rgba(157, 123, 255, .3) !important;
+}
+
+/* ── 外觀主題選擇器（6 款多風格 Skin） ── */
+.qrpick-skins {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 7px;
+}
+
+#qrpick-dialog .qrpick-skinbtn {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 6px !important;
+    padding: 7px 8px !important;
+    font-size: 12px !important;
+    white-space: nowrap !important;
+}
+
+.qrpick-swatch {
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    flex: 0 0 11px;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .35), 0 1px 3px rgba(0, 0, 0, .3);
+}
+
+/* ── 主題變數映射（預設 violet 保持原樣，其餘 5 款完整換膚） ── */
+#qrpick-dialog[data-skin]:not([data-skin="violet"])::backdrop {
+    background: var(--qp-backdrop, rgba(8, 6, 16, .72));
+    backdrop-filter: blur(4px);
+}
+
+#qrpick-dialog[data-skin]:not([data-skin="violet"]) .qrpick-panel {
+    background: var(--qp-panel-bg) !important;
+    color: var(--qp-text) !important;
+    border: 1px solid var(--qp-border) !important;
+    box-shadow: var(--qp-shadow, 0 24px 64px rgba(0, 0, 0, .72)) !important;
+    backdrop-filter: var(--qp-panel-blur, none);
+    -webkit-backdrop-filter: var(--qp-panel-blur, none);
+}
+
+#qrpick-dialog[data-skin]:not([data-skin="violet"]) .qrpick-settings {
+    background: var(--qp-settings-bg) !important;
+    color: var(--qp-text) !important;
+    backdrop-filter: var(--qp-panel-blur, none);
+    -webkit-backdrop-filter: var(--qp-panel-blur, none);
+}
+
+#qrpick-dialog[data-skin]:not([data-skin="violet"]) .qrpick-header,
+#qrpick-dialog[data-skin]:not([data-skin="violet"]) .qrpick-settings-head,
+#qrpick-dialog[data-skin]:not([data-skin="violet"]) .qrpick-cap,
+#qrpick-dialog[data-skin]:not([data-skin="violet"]) .qrpick-footer,
+#qrpick-dialog[data-skin]:not([data-skin="violet"]) .qrpick-capstat {
+    border-color: var(--qp-border) !important;
+}
+
+#qrpick-dialog[data-skin]:not([data-skin="violet"]) .qrpick-title {
+    background: var(--qp-title-grad) !important;
+    -webkit-background-clip: text !important;
+    background-clip: text !important;
+    -webkit-text-fill-color: transparent !important;
+}
+
+#qrpick-dialog[data-skin]:not([data-skin="violet"]) .qrpick-gear.active {
+    color: var(--qp-accent) !important;
+}
+
+#qrpick-dialog[data-skin]:not([data-skin="violet"]) .qrpick-group .qrpick-sec-row,
+#qrpick-dialog[data-skin]:not([data-skin="violet"]) .qrpick-group .qrpick-wbtools,
+#qrpick-dialog[data-skin]:not([data-skin="violet"]) .qrpick-list .qrpick-sec-row {
+    background: var(--qp-sticky-bg) !important;
+    border-bottom-color: var(--qp-border) !important;
+}
+
+#qrpick-dialog[data-skin]:not([data-skin="violet"]) .qrpick-panel input:not([type="checkbox"]):not([type="radio"]),
+#qrpick-dialog[data-skin]:not([data-skin="violet"]) .qrpick-panel select {
+    background: var(--qp-input-bg) !important;
+    color: var(--qp-text) !important;
+    border: 1px solid var(--qp-input-border) !important;
+}
+
+#qrpick-dialog[data-skin]:not([data-skin="violet"]) .qrpick-panel input:not([type="checkbox"]):not([type="radio"]):focus,
+#qrpick-dialog[data-skin]:not([data-skin="violet"]) .qrpick-panel select:focus {
+    background: var(--qp-input-focus-bg) !important;
+    border-color: var(--qp-accent) !important;
+}
+
+#qrpick-dialog[data-skin]:not([data-skin="violet"]) .qrpick-panel input::placeholder {
+    color: var(--qp-placeholder) !important;
+    opacity: 1 !important;
+}
+
+#qrpick-dialog[data-skin]:not([data-skin="violet"]) .qrpick-panel button {
+    background: var(--qp-btn-bg) !important;
+    color: var(--qp-btn-text) !important;
+    border: 1px solid var(--qp-btn-border) !important;
+}
+
+#qrpick-dialog[data-skin]:not([data-skin="violet"]) .qrpick-panel button:hover {
+    background: var(--qp-btn-hover-bg) !important;
+    border-color: var(--qp-accent) !important;
+}
+
+#qrpick-dialog[data-skin]:not([data-skin="violet"]) .qrpick-langbtn.active,
+#qrpick-dialog[data-skin]:not([data-skin="violet"]) .qrpick-skinbtn.active,
+#qrpick-dialog[data-skin]:not([data-skin="violet"]) #qrpick-mem-db.active {
+    background: var(--qp-btn-active-bg) !important;
+    border-color: var(--qp-accent) !important;
+    color: var(--qp-btn-active-text) !important;
+    box-shadow: 0 0 0 1px var(--qp-accent), 0 2px 10px var(--qp-glow) !important;
+}
+
+#qrpick-dialog[data-skin="violet"] .qrpick-skinbtn.active {
+    background: rgba(157, 123, 255, .55) !important;
+    border-color: rgba(157, 123, 255, .9) !important;
+    color: #fff !important;
+    box-shadow: 0 0 0 1px rgba(157, 123, 255, .9), 0 2px 8px rgba(157, 123, 255, .3) !important;
+}
+
+#qrpick-dialog[data-skin]:not([data-skin="violet"]) #qrpick-lock,
+#qrpick-dialog[data-skin]:not([data-skin="violet"]) #qrpick-wblock,
+#qrpick-dialog[data-skin]:not([data-skin="violet"]) #qrpick-dropfix {
+    background: var(--qp-subtle-btn-bg) !important;
+    border-color: var(--qp-border) !important;
+    color: var(--qp-muted-text) !important;
+}
+
+#qrpick-dialog[data-skin]:not([data-skin="violet"]) #qrpick-lock.active,
+#qrpick-dialog[data-skin]:not([data-skin="violet"]) #qrpick-wblock.active {
+    background: var(--qp-lock-bg) !important;
+    border-color: var(--qp-lock-border) !important;
+    color: var(--qp-lock-text) !important;
+}
+
+#qrpick-dialog[data-skin]:not([data-skin="violet"]) #qrpick-mark {
+    background: var(--qp-mark-btn-bg) !important;
+    border-color: var(--qp-mark-btn-border) !important;
+    color: var(--qp-mark-btn-text) !important;
+}
+
+#qrpick-dialog[data-skin]:not([data-skin="violet"]) #qrpick-fix {
+    background: var(--qp-cta-bg) !important;
+    border-color: transparent !important;
+    color: var(--qp-cta-text) !important;
+}
+
+#qrpick-dialog[data-skin]:not([data-skin="violet"]) .qrpick-item:hover {
+    background: var(--qp-item-hover) !important;
+}
+
+#qrpick-dialog[data-skin]:not([data-skin="violet"]) .qrpick-item.on-regex {
+    background: var(--qp-item-on-1) !important;
+    box-shadow: inset 3px 0 0 var(--qp-accent) !important;
+}
+
+#qrpick-dialog[data-skin]:not([data-skin="violet"]) .qrpick-item.on-wb {
+    background: var(--qp-item-on-2) !important;
+    box-shadow: inset 3px 0 0 var(--qp-accent-2) !important;
+}
+
+#qrpick-dialog[data-skin]:not([data-skin="violet"]) .qrpick-preview,
+#qrpick-dialog[data-skin]:not([data-skin="violet"]) .qrpick-capout {
+    background: var(--qp-code-bg) !important;
+    border: 1px solid var(--qp-border) !important;
+    color: var(--qp-code-text) !important;
+}
+
+#qrpick-dialog[data-skin]:not([data-skin="violet"]) .qrpick-capsample {
+    background: var(--qp-sample-bg) !important;
+    border: 1px solid var(--qp-border) !important;
+}
+
+#qrpick-dialog[data-skin]:not([data-skin="violet"]) .qrpick-capsample .qrpick-capm0 {
+    background: var(--qp-code-inner-bg) !important;
+    border: 1px solid var(--qp-border) !important;
+    color: var(--qp-hit-text) !important;
+}
+
+#qrpick-dialog[data-skin]:not([data-skin="violet"]) .qrpick-modellist {
+    background: var(--qp-sample-bg) !important;
+    border-color: var(--qp-accent) !important;
+}
+
+#qrpick-dialog[data-skin]:not([data-skin="violet"]) .qrpick-modelopt {
+    border-bottom-color: var(--qp-border) !important;
+    color: var(--qp-text) !important;
+}
+
+#qrpick-dialog[data-skin]:not([data-skin="violet"]) .qrpick-modelopt:hover {
+    background: var(--qp-btn-hover-bg) !important;
+}
+
+#qrpick-dialog[data-skin]:not([data-skin="violet"]) .qrpick-hint {
+    color: var(--qp-hint-text) !important;
+    background: var(--qp-hint-bg) !important;
+    border-left-color: var(--qp-accent) !important;
+}
+
+#qrpick-dialog[data-skin]:not([data-skin="violet"]) .qrpick-capi,
+#qrpick-dialog[data-skin]:not([data-skin="violet"]) .qrpick-capidx {
+    color: var(--qp-idx-text) !important;
+}
+
+#qrpick-dialog[data-skin]:not([data-skin="violet"]) .qrpick-ok {
+    color: var(--qp-ok-text) !important;
+}
+
+#qrpick-dialog[data-skin]:not([data-skin="violet"]) .qrpick-bad,
+#qrpick-dialog[data-skin]:not([data-skin="violet"]) .qrpick-bad-inline,
+#qrpick-dialog[data-skin]:not([data-skin="violet"]) .qrpick-capwhy {
+    color: var(--qp-bad-text) !important;
+}
+
+#qrpick-dialog[data-skin]:not([data-skin="violet"]) .qrpick-diff-new {
+    color: var(--qp-ok-text) !important;
+}
+
+#qrpick-dialog[data-skin]:not([data-skin="violet"]) .qrpick-star {
+    color: var(--qp-star-color, #ffcf5c) !important;
+}
+
+#qrpick-dialog[data-skin]:not([data-skin="violet"]) .qrpick-panel input[type="checkbox"] {
+    background-color: var(--qp-ck-bg) !important;
+    border-color: var(--qp-ck-border) !important;
+}
+
+#qrpick-dialog[data-skin]:not([data-skin="violet"]) .qrpick-panel input[type="checkbox"]:hover {
+    border-color: var(--qp-accent) !important;
+}
+
+#qrpick-dialog[data-skin]:not([data-skin="violet"]) .qrpick-panel input[type="checkbox"]:checked {
+    background-color: var(--qp-ck-checked-bg) !important;
+    border-color: var(--qp-ck-checked-border) !important;
+    box-shadow: 0 0 8px var(--qp-glow) !important;
+    background-image: var(--qp-ck-tick) !important;
+}
+
+/* 1) 夜貓星海 (nightcat) — 呼應「夜貓手帳」深藍星空＋月光金 */
+#qrpick-dialog[data-skin="nightcat"] {
+    --qp-backdrop: rgba(4, 8, 18, .76);
+    --qp-panel-bg: linear-gradient(160deg, #0f182b 0%, #080d18 100%);
+    --qp-settings-bg: linear-gradient(160deg, #101a2e 0%, #080d18 100%);
+    --qp-sticky-bg: #0c1424;
+    --qp-text: #dce6f5;
+    --qp-muted-text: #8fa6c4;
+    --qp-placeholder: rgba(168, 192, 222, .42);
+    --qp-border: rgba(123, 179, 217, .2);
+    --qp-title-grad: linear-gradient(90deg, #ffe4b5, #7bb3d9);
+    --qp-accent: #ffe4b5;
+    --qp-accent-2: #7bb3d9;
+    --qp-glow: rgba(255, 228, 181, .26);
+    --qp-input-bg: rgba(5, 9, 18, .65);
+    --qp-input-focus-bg: rgba(8, 14, 28, .88);
+    --qp-input-border: rgba(123, 179, 217, .28);
+    --qp-btn-bg: rgba(43, 91, 132, .34);
+    --qp-btn-border: rgba(123, 179, 217, .42);
+    --qp-btn-text: #e7f0fb;
+    --qp-btn-hover-bg: rgba(43, 91, 132, .58);
+    --qp-btn-active-bg: #2b5b84;
+    --qp-btn-active-text: #ffe4b5;
+    --qp-subtle-btn-bg: rgba(123, 179, 217, .08);
+    --qp-lock-bg: rgba(255, 228, 181, .18);
+    --qp-lock-border: rgba(255, 228, 181, .6);
+    --qp-lock-text: #ffe4b5;
+    --qp-mark-btn-bg: rgba(255, 130, 160, .2);
+    --qp-mark-btn-border: rgba(255, 160, 185, .48);
+    --qp-mark-btn-text: #ffd2de;
+    --qp-cta-bg: linear-gradient(135deg, #2b6ca3, #3b8d99);
+    --qp-cta-text: #fff;
+    --qp-item-hover: rgba(123, 179, 217, .1);
+    --qp-item-on-1: linear-gradient(90deg, rgba(255, 228, 181, .22), rgba(43, 91, 132, .08));
+    --qp-item-on-2: linear-gradient(90deg, rgba(123, 179, 217, .28), rgba(123, 179, 217, .06));
+    --qp-code-bg: #070c16;
+    --qp-sample-bg: #0b1220;
+    --qp-code-inner-bg: #050911;
+    --qp-code-text: #c7d6ea;
+    --qp-hit-text: #ffe4b5;
+    --qp-idx-text: #7bb3d9;
+    --qp-ok-text: #8fe3b4;
+    --qp-bad-text: #ff99ac;
+    --qp-hint-text: #ffe4b5;
+    --qp-hint-bg: rgba(43, 91, 132, .22);
+    --qp-ck-bg: rgba(8, 14, 26, .85);
+    --qp-ck-border: rgba(123, 179, 217, .55);
+    --qp-ck-checked-bg: #2b5b84;
+    --qp-ck-checked-border: #ffe4b5;
+    --qp-ck-tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='M3.2 8.3L6.6 11.6L12.8 4.6' stroke='%23FFE4B5' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+/* 2) 櫻霧奶霜 (sakura) — 日間護眼柔粉奶霜信箋 */
+#qrpick-dialog[data-skin="sakura"] {
+    --qp-backdrop: rgba(58, 36, 46, .42);
+    --qp-panel-bg: linear-gradient(160deg, #fcf7f8 0%, #f3e9ed 100%);
+    --qp-settings-bg: linear-gradient(160deg, #fdf8f9 0%, #f4eaee 100%);
+    --qp-sticky-bg: #f8eff2;
+    --qp-shadow: 0 22px 58px rgba(92, 45, 66, .26);
+    --qp-text: #382631;
+    --qp-muted-text: #7a5c6c;
+    --qp-placeholder: rgba(122, 92, 108, .52);
+    --qp-border: rgba(188, 120, 148, .24);
+    --qp-title-grad: linear-gradient(90deg, #c84b77, #9c558c);
+    --qp-accent: #d16388;
+    --qp-accent-2: #9b6bb0;
+    --qp-glow: rgba(209, 99, 136, .25);
+    --qp-input-bg: rgba(255, 255, 255, .82);
+    --qp-input-focus-bg: #ffffff;
+    --qp-input-border: rgba(188, 120, 148, .34);
+    --qp-btn-bg: rgba(209, 99, 136, .13);
+    --qp-btn-border: rgba(209, 99, 136, .34);
+    --qp-btn-text: #6e2d47;
+    --qp-btn-hover-bg: rgba(209, 99, 136, .24);
+    --qp-btn-active-bg: #d16388;
+    --qp-btn-active-text: #ffffff;
+    --qp-subtle-btn-bg: rgba(122, 92, 108, .09);
+    --qp-lock-bg: rgba(217, 146, 38, .16);
+    --qp-lock-border: rgba(201, 128, 24, .5);
+    --qp-lock-text: #8c5208;
+    --qp-mark-btn-bg: rgba(214, 75, 106, .14);
+    --qp-mark-btn-border: rgba(214, 75, 106, .42);
+    --qp-mark-btn-text: #a82846;
+    --qp-cta-bg: linear-gradient(135deg, #d16388, #b5537a);
+    --qp-cta-text: #ffffff;
+    --qp-item-hover: rgba(209, 99, 136, .09);
+    --qp-item-on-1: linear-gradient(90deg, rgba(209, 99, 136, .22), rgba(209, 99, 136, .05));
+    --qp-item-on-2: linear-gradient(90deg, rgba(155, 107, 176, .2), rgba(155, 107, 176, .05));
+    --qp-code-bg: #fffcfd;
+    --qp-sample-bg: #faf1f4;
+    --qp-code-inner-bg: #ffffff;
+    --qp-code-text: #46313d;
+    --qp-hit-text: #1f7a4c;
+    --qp-idx-text: #b2436c;
+    --qp-ok-text: #1c7c4d;
+    --qp-bad-text: #c23050;
+    --qp-hint-text: #73324d;
+    --qp-hint-bg: rgba(209, 99, 136, .11);
+    --qp-star-color: #d48806;
+    --qp-ck-bg: #ffffff;
+    --qp-ck-border: rgba(196, 114, 144, .6);
+    --qp-ck-checked-bg: #d16388;
+    --qp-ck-checked-border: #bd4f74;
+    --qp-ck-tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='M3.2 8.3L6.6 11.6L12.8 4.6' stroke='%23ffffff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+#qrpick-dialog[data-skin="sakura"] .qrpick-list,
+#qrpick-dialog[data-skin="sakura"] .qrpick-preview,
+#qrpick-dialog[data-skin="sakura"] .qrpick-capout {
+    scrollbar-color: rgba(188, 120, 148, .38) transparent;
+}
+
+#qrpick-dialog[data-skin="sakura"] .qrpick-list::-webkit-scrollbar-thumb,
+#qrpick-dialog[data-skin="sakura"] .qrpick-preview::-webkit-scrollbar-thumb {
+    background: rgba(188, 120, 148, .38);
+}
+
+#qrpick-dialog[data-skin="sakura"] .qrpick-capitem,
+#qrpick-dialog[data-skin="sakura"] .qrpick-diff,
+#qrpick-dialog[data-skin="sakura"] .qrpick-caprow {
+    background: rgba(188, 120, 148, .08) !important;
+}
+
+/* 3) 暖墨琥珀 (claude) — 溫潤炭墨＋赤陶琥珀質感 */
+#qrpick-dialog[data-skin="claude"] {
+    --qp-backdrop: rgba(12, 11, 9, .74);
+    --qp-panel-bg: linear-gradient(160deg, #272623 0%, #1d1c19 100%);
+    --qp-settings-bg: linear-gradient(160deg, #282724 0%, #1d1c19 100%);
+    --qp-sticky-bg: #23221f;
+    --qp-text: #ece7de;
+    --qp-muted-text: #a8a196;
+    --qp-placeholder: rgba(186, 179, 166, .42);
+    --qp-border: rgba(236, 231, 222, .11);
+    --qp-title-grad: linear-gradient(90deg, #e89575, #f0c999);
+    --qp-accent: #d97757;
+    --qp-accent-2: #d4a373;
+    --qp-glow: rgba(217, 119, 87, .28);
+    --qp-input-bg: rgba(16, 15, 13, .52);
+    --qp-input-focus-bg: rgba(16, 15, 13, .78);
+    --qp-input-border: rgba(236, 231, 222, .15);
+    --qp-btn-bg: rgba(217, 119, 87, .16);
+    --qp-btn-border: rgba(217, 119, 87, .36);
+    --qp-btn-text: #f3e8e2;
+    --qp-btn-hover-bg: rgba(217, 119, 87, .3);
+    --qp-btn-active-bg: #c96442;
+    --qp-btn-active-text: #ffffff;
+    --qp-subtle-btn-bg: rgba(255, 255, 255, .05);
+    --qp-lock-bg: rgba(212, 163, 115, .2);
+    --qp-lock-border: rgba(212, 163, 115, .55);
+    --qp-lock-text: #f3d5a5;
+    --qp-mark-btn-bg: rgba(214, 93, 93, .2);
+    --qp-mark-btn-border: rgba(214, 93, 93, .45);
+    --qp-mark-btn-text: #f7c1c1;
+    --qp-cta-bg: linear-gradient(135deg, #c96442, #b55435);
+    --qp-cta-text: #fff;
+    --qp-item-hover: rgba(236, 231, 222, .06);
+    --qp-item-on-1: linear-gradient(90deg, rgba(217, 119, 87, .26), rgba(217, 119, 87, .06));
+    --qp-item-on-2: linear-gradient(90deg, rgba(212, 163, 115, .24), rgba(212, 163, 115, .05));
+    --qp-code-bg: #161513;
+    --qp-sample-bg: #1b1a17;
+    --qp-code-inner-bg: #12110f;
+    --qp-code-text: #d9d3c7;
+    --qp-hit-text: #a9d99e;
+    --qp-idx-text: #e89575;
+    --qp-ok-text: #95d59c;
+    --qp-bad-text: #f28b82;
+    --qp-hint-text: #eec2ae;
+    --qp-hint-bg: rgba(217, 119, 87, .12);
+    --qp-ck-bg: rgba(15, 14, 12, .65);
+    --qp-ck-border: rgba(217, 119, 87, .5);
+    --qp-ck-checked-bg: #c96442;
+    --qp-ck-checked-border: #e89575;
+    --qp-ck-tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='M3.2 8.3L6.6 11.6L12.8 4.6' stroke='%23ffffff' stroke-width='2.3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+/* 4) 青玉竹影 (jade) — 古風松煙墨底＋青玉描金 */
+#qrpick-dialog[data-skin="jade"] {
+    --qp-backdrop: rgba(4, 12, 11, .75);
+    --qp-panel-bg: linear-gradient(160deg, #12211e 0%, #0b1412 100%);
+    --qp-settings-bg: linear-gradient(160deg, #132320 0%, #0b1412 100%);
+    --qp-sticky-bg: #0f1c19;
+    --qp-text: #dfeee9;
+    --qp-muted-text: #8fb2a8;
+    --qp-placeholder: rgba(160, 198, 187, .42);
+    --qp-border: rgba(79, 179, 155, .2);
+    --qp-title-grad: linear-gradient(90deg, #6fd6be, #e5cf96);
+    --qp-accent: #45b097;
+    --qp-accent-2: #dec78b;
+    --qp-glow: rgba(69, 176, 151, .28);
+    --qp-input-bg: rgba(5, 12, 11, .58);
+    --qp-input-focus-bg: rgba(7, 16, 14, .85);
+    --qp-input-border: rgba(79, 179, 155, .28);
+    --qp-btn-bg: rgba(69, 176, 151, .18);
+    --qp-btn-border: rgba(69, 176, 151, .38);
+    --qp-btn-text: #e3f5f0;
+    --qp-btn-hover-bg: rgba(69, 176, 151, .34);
+    --qp-btn-active-bg: #2e8b75;
+    --qp-btn-active-text: #ffffff;
+    --qp-subtle-btn-bg: rgba(255, 255, 255, .05);
+    --qp-lock-bg: rgba(222, 199, 139, .18);
+    --qp-lock-border: rgba(222, 199, 139, .55);
+    --qp-lock-text: #f0dfa8;
+    --qp-mark-btn-bg: rgba(224, 102, 118, .2);
+    --qp-mark-btn-border: rgba(224, 102, 118, .48);
+    --qp-mark-btn-text: #ffc4cc;
+    --qp-cta-bg: linear-gradient(135deg, #2e9c81, #267d7b);
+    --qp-cta-text: #fff;
+    --qp-item-hover: rgba(79, 179, 155, .09);
+    --qp-item-on-1: linear-gradient(90deg, rgba(69, 176, 151, .28), rgba(69, 176, 151, .06));
+    --qp-item-on-2: linear-gradient(90deg, rgba(222, 199, 139, .22), rgba(222, 199, 139, .05));
+    --qp-code-bg: #08100f;
+    --qp-sample-bg: #0d1816;
+    --qp-code-inner-bg: #060c0b;
+    --qp-code-text: #c7dfd8;
+    --qp-hit-text: #9ce6c6;
+    --qp-idx-text: #dec78b;
+    --qp-ok-text: #7ce0b3;
+    --qp-bad-text: #ff94a1;
+    --qp-hint-text: #b7ebdc;
+    --qp-hint-bg: rgba(69, 176, 151, .12);
+    --qp-ck-bg: rgba(6, 14, 12, .72);
+    --qp-ck-border: rgba(79, 179, 155, .52);
+    --qp-ck-checked-bg: #2e8b75;
+    --qp-ck-checked-border: #6fd6be;
+    --qp-ck-tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='M3.2 8.3L6.6 11.6L12.8 4.6' stroke='%23ffffff' stroke-width='2.3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+/* 5) 極光玻璃 (frost) — 半透明冰川毛玻璃 */
+#qrpick-dialog[data-skin="frost"] {
+    --qp-backdrop: rgba(6, 12, 22, .5);
+    --qp-panel-bg: linear-gradient(155deg, rgba(22, 33, 50, .72) 0%, rgba(13, 20, 33, .78) 100%);
+    --qp-settings-bg: linear-gradient(155deg, rgba(20, 30, 46, .92) 0%, rgba(12, 18, 30, .95) 100%);
+    --qp-panel-blur: blur(22px) saturate(145%);
+    --qp-sticky-bg: rgba(17, 26, 40, .94);
+    --qp-text: #e6f2ff;
+    --qp-muted-text: #9ab6d4;
+    --qp-placeholder: rgba(172, 205, 238, .45);
+    --qp-border: rgba(165, 225, 255, .22);
+    --qp-title-grad: linear-gradient(90deg, #7dd3fc, #c4b5fd);
+    --qp-accent: #38bdf8;
+    --qp-accent-2: #a5b4fc;
+    --qp-glow: rgba(56, 189, 248, .32);
+    --qp-input-bg: rgba(7, 13, 24, .48);
+    --qp-input-focus-bg: rgba(7, 13, 24, .74);
+    --qp-input-border: rgba(165, 225, 255, .25);
+    --qp-btn-bg: rgba(56, 189, 248, .18);
+    --qp-btn-border: rgba(125, 211, 252, .38);
+    --qp-btn-text: #eaf6ff;
+    --qp-btn-hover-bg: rgba(56, 189, 248, .34);
+    --qp-btn-active-bg: rgba(14, 165, 233, .72);
+    --qp-btn-active-text: #ffffff;
+    --qp-subtle-btn-bg: rgba(255, 255, 255, .06);
+    --qp-lock-bg: rgba(253, 224, 71, .18);
+    --qp-lock-border: rgba(253, 224, 71, .55);
+    --qp-lock-text: #fef08a;
+    --qp-mark-btn-bg: rgba(251, 113, 133, .22);
+    --qp-mark-btn-border: rgba(251, 113, 133, .5);
+    --qp-mark-btn-text: #fecdd3;
+    --qp-cta-bg: linear-gradient(135deg, #0ea5e9, #6366f1);
+    --qp-cta-text: #fff;
+    --qp-item-hover: rgba(125, 211, 252, .1);
+    --qp-item-on-1: linear-gradient(90deg, rgba(56, 189, 248, .28), rgba(56, 189, 248, .06));
+    --qp-item-on-2: linear-gradient(90deg, rgba(165, 180, 252, .28), rgba(165, 180, 252, .06));
+    --qp-code-bg: rgba(7, 12, 22, .58);
+    --qp-sample-bg: rgba(10, 17, 30, .76);
+    --qp-code-inner-bg: rgba(5, 9, 17, .78);
+    --qp-code-text: #d4e6f8;
+    --qp-hit-text: #7dd3fc;
+    --qp-idx-text: #93c5fd;
+    --qp-ok-text: #6ee7b7;
+    --qp-bad-text: #fda4af;
+    --qp-hint-text: #bae6fd;
+    --qp-hint-bg: rgba(56, 189, 248, .12);
+    --qp-ck-bg: rgba(7, 13, 24, .58);
+    --qp-ck-border: rgba(125, 211, 252, .52);
+    --qp-ck-checked-bg: #0284c7;
+    --qp-ck-checked-border: #7dd3fc;
+    --qp-ck-tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='M3.2 8.3L6.6 11.6L12.8 4.6' stroke='%23ffffff' stroke-width='2.3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
