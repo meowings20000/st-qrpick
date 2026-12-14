@@ -1152,3 +1152,9 @@ mark.qrpick-mark {
     border-color: rgba(255, 207, 92, .5) !important;
     color: #ffe9a8 !important;
 }
+
+/* 鎖定時，其他正則項看起來不能點 */
+.qrpick-item.qrpick-locked-dim {
+    opacity: .28 !important;
+    cursor: not-allowed !important;
+}

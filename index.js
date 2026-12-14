@@ -72,6 +72,7 @@ const I18N = {
         unlock: '解除鎖定',
         lockedOn: '已鎖定',
         lockNone: '先選一條正則',
+        lockBlocked: '正則已鎖定，請先解除鎖定',
         hintCorr: '掃不到變形。若確定有壞掉的段落，請在訊息裡用 [correction] … [/correction] 包起來，再按「修復變形」。',
         scanNone: '沒有候選段落',
         foundCorr: n => `找到 ${n} 段 [correction]`, 
@@ -177,6 +178,7 @@ const I18N = {
         unlock: '解除锁定',
         lockedOn: '已锁定',
         lockNone: '先选一条正则',
+        lockBlocked: '正则已锁定，请先解除锁定',
         hintCorr: '扫不到变形。若确定有坏掉的段落，请在消息里用 [correction] … [/correction] 包起来，再按“修复变形”。',
         scanNone: '没有候选段落',
         foundCorr: n => `找到 ${n} 段 [correction]`, 
@@ -282,6 +284,7 @@ const I18N = {
         unlock: 'Unlock',
         lockedOn: 'Locked',
         lockNone: 'Pick a regex first',
+        lockBlocked: 'Regex is locked, unlock first',
         hintCorr: 'No deformation detected. If you know a block is broken, wrap it in [correction] … [/correction] then press Fix.',
         scanNone: 'No candidates',
         foundCorr: n => `${n} [correction] block(s)`, 
@@ -439,7 +442,10 @@ async function openPanel() {
         g.items.forEach((it, i) => {
             const on = sel[g.id] === i;
             const label = it.scriptName || it.id || `#${i}`;
-            html += `<div class="qrpick-item ${on ? 'on-regex' : ''}" data-g="${g.id}" data-i="${i}">${on ? '●' : '○'} ${esc(label)}</div>`;
+            const lockId = localStorage.getItem(lockKey()) || '';
+            const thisId = it.id || it.scriptName || '';
+            const dim = lockId && !on && thisId !== lockId;
+            html += `<div class="qrpick-item ${on ? 'on-regex' : ''}${dim ? ' qrpick-locked-dim' : ''}" data-g="${g.id}" data-i="${i}">${on ? '●' : '○'} ${esc(label)}</div>`;
         });
     }
     /* 世界書（可搜尋 + 可隱藏 TavernDB-） */
@@ -1139,6 +1145,18 @@ async function openPanel() {
         const gid = el.dataset.g;
         const idx = Number(el.dataset.i);
         const g = groups.find(x => x.id === gid);
+
+        if (gid === 'cregex' && lockedRegex) {
+            const curId = g.items[sel.cregex] ? (g.items[sel.cregex].id || g.items[sel.cregex].scriptName || '') : '';
+            if (curId === lockedRegex) {
+                const targetId = g.items[idx] ? (g.items[idx].id || g.items[idx].scriptName || '') : '';
+                if (targetId !== lockedRegex) {
+                    window.toastr?.warning?.(t('lockBlocked'));
+                    return;
+                }
+            }
+        }
+
         sel[gid] = sel[gid] === idx ? -1 : idx;
         if (gid === 'wb') {
             renderWb();
