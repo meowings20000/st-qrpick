@@ -524,9 +524,7 @@ async function openPanel() {
     html += `<input id="qrpick-mem" placeholder="${esc(t('memPh'))}" value="${esc(localStorage.getItem('qrpick_mem_name') || '')}">`;
     html += `<div class="qrpick-set-title" style="margin-top:10px">${esc(t('ctxRefTitle'))}</div>`;
     html += `<label class="qrpick-check"><input type="checkbox" id="qrpick-ctx-orig"${localStorage.getItem('qrpick_ctx_orig') === '1' ? ' checked' : ''}> ${esc(t('ctxOrig'))}</label>`;
-    const wbref = localStorage.getItem('qrpick_wbref') || 'default';
-    html += `<label class="qrpick-check"><input type="checkbox" id="qrpick-ctx-wbsome"${wbref === 'some' ? ' checked' : ''}> ${esc(t('ctxWbSome'))}</label>`;
-    html += `<label class="qrpick-check"><input type="checkbox" id="qrpick-ctx-wball"${wbref === 'all' ? ' checked' : ''}> ${esc(t('ctxWbAll'))}</label>`;
+    html += `<label class="qrpick-check"><input type="checkbox" id="qrpick-ctx-wb"${localStorage.getItem('qrpick_ctx_wb') === '1' ? ' checked' : ''}> ${esc(t('ctxWb'))}</label>`;
     html += `<div class="qrpick-set-title" style="margin-top:10px">${esc(t('language'))}</div>`;
     html += '<div class="qrpick-lang">';
     html += `<button class="qrpick-langbtn ${lang === 'zh' ? 'active' : ''}" data-lang="zh">繁體</button>`;
@@ -664,14 +662,9 @@ async function openPanel() {
     const ctxOrigEl = $('qrpick-ctx-orig');
     if (ctxOrigEl) ctxOrigEl.addEventListener('change', () => localStorage.setItem('qrpick_ctx_orig', ctxOrigEl.checked ? '1' : ''));
 
-    const setWbref = v => {
-        localStorage.setItem('qrpick_wbref', v);
-        const a = $('qrpick-ctx-wbsome'), b = $('qrpick-ctx-wball');
-        if (a) a.checked = v === 'some';
-        if (b) b.checked = v === 'all';
-    };
-    $('qrpick-ctx-wbsome')?.addEventListener('change', () => setWbref($('qrpick-ctx-wbsome').checked ? 'some' : 'default'));
-    $('qrpick-ctx-wball')?.addEventListener('change', () => setWbref($('qrpick-ctx-wball').checked ? 'all' : 'default'));
+    $('qrpick-ctx-wb')?.addEventListener('change', () => {
+        localStorage.setItem('qrpick_ctx_wb', $('qrpick-ctx-wb').checked ? '1' : '');
+    });
 
     const scopeInput = $('qrpick-scope');
     if (scopeInput) {
@@ -877,13 +870,10 @@ async function openPanel() {
 
     let pending = [];
 
-    const buildExtra = (msgIdx) => {
+    const buildExtra = async (msgIdx) => {
         const wantOrig = localStorage.getItem('qrpick_ctx_orig') === '1';
-        const wbref = localStorage.getItem('qrpick_wbref') || 'default';
-        const wantAll = wbref === 'all';
-        const wantSome = wbref === 'some';
-        const wantDefault = !wantAll && !wantSome;
-        if (!wantOrig && !wantSome && !wantAll) return '';
+        const wantWb = localStorage.getItem('qrpick_ctx_wb') === '1';
+        if (!wantOrig && !wantWb && !wbEntries.length) return '';
 
         const NL = String.fromCharCode(10);
         let out = '';
@@ -896,9 +886,20 @@ async function openPanel() {
 
         const dumpEntry = e => '■ ' + (e.comment || e.key?.[0] || ('#' + e.uid)) + NL + String(e.content || '');
 
-        if (wantDefault && wbEntries.length) {
-            out += NL + NL + t('refWb') + NL + wbEntries.map(dumpEntry).join(NL + NL);
-        } else if (wantAll && wbEntries.length) {
+        if (wantWb) {
+            /* 勾選：帶全部世界書（所有書，不限長度） */
+            const ctx = getContext();
+            const names = ctx.getWorldInfoNames?.() || [];
+            const all = [];
+            for (const n of names) {
+                try {
+                    const data = await ctx.loadWorldInfo(n);
+                    Object.values(data?.entries || {}).forEach(e => all.push(dumpEntry(e)));
+                } catch (e) { /* ignore */ }
+            }
+            if (all.length) out += NL + NL + t('refWb') + NL + all.join(NL + NL);
+        } else if (wbEntries.length) {
+            /* 不勾：帶前一頁那個世界書 */
             out += NL + NL + t('refWb') + NL + wbEntries.map(dumpEntry).join(NL + NL);
         } else if (wantSome && wbPicked.size) {
             const picked = [...wbPicked].sort((a, b) => a - b).map(i => wbEntries[i]).filter(Boolean);
@@ -933,7 +934,7 @@ async function openPanel() {
             say(t('fixing') + ` #${i}`);
             let good = '';
             try {
-                const extra = buildExtra(i);
+                const extra = await buildExtra(i);
                 good = String(await callApi([{ role: 'user', content: t('fixPrompt')(it.findRegex, it.replaceString || '', seg, extra) }])).trim();
             } catch (e) {
                 pending.push({ i, seg, good: '', err: e.message });
