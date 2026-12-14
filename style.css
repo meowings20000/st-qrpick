@@ -1231,3 +1231,19 @@ mark.qrpick-mark {
     position: relative;
     z-index: 5;
 }
+
+/* 世界書標題也 sticky（與正則同款）*/
+.qrpick-list .qrpick-sec-row + .qrpick-wbtools {
+    position: sticky;
+    top: 31px;
+    z-index: 3;
+    background: #1c1a26;
+    padding-bottom: 6px;
+    margin-bottom: 4px;
+}
+
+.qrpick-sec-row > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}

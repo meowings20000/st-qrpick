@@ -405,6 +405,13 @@ async function openPanel() {
     const sel = {};
     for (const g of groups) sel[g.id] = g.items.findIndex(i => g.on(i));
 
+    /* 世界書鎖定 */
+    const lockedWb = localStorage.getItem(lockKey() + '::wb') || '';
+    if (lockedWb) {
+        const wi = wbEntries.findIndex(e => String(e.uid) === lockedWb);
+        if (wi >= 0) sel.wb = wi;
+    }
+
     /* 有鎖定的正則就優先用它 */
     const lockedRegex = localStorage.getItem(lockKey()) || '';
     if (lockedRegex) {
@@ -452,7 +459,12 @@ async function openPanel() {
     /* 世界書（可搜尋 + 可隱藏 TavernDB-） */
     {
         const g = groups[1];
-        html += `<div class="qrpick-sec">${esc(g.label)} <span class="qrpick-wbcount" id="qrpick-wbcount"></span></div>`;
+        const wbLocked = localStorage.getItem(lockKey() + '::wb') || '';
+        const curWbUid = sel.wb >= 0 && wbEntries[sel.wb] ? String(wbEntries[sel.wb].uid) : '';
+        const wbIsLocked = wbLocked && wbLocked === curWbUid;
+        html += `<div class="qrpick-sec qrpick-sec-row"><span>${esc(g.label)} <span class="qrpick-wbcount" id="qrpick-wbcount"></span></span>`
+            + `<button id="qrpick-wblock" class="${wbIsLocked ? 'active' : ''}" title="${esc(wbIsLocked ? t('unlock') : t('lock'))}">`
+            + (wbIsLocked ? '🔒 ' + esc(t('lockedOn')) : '🔓 ' + esc(t('lock'))) + '</button></div>';
         html += '<div class="qrpick-wbtools">';
         html += `<input id="qrpick-wbsearch" placeholder="${esc(t('search'))}">`;
         html += `<button id="qrpick-wbtoggle" title="${esc(t('hideDb'))}">DB</button>`;
@@ -1125,6 +1137,26 @@ async function openPanel() {
         }
     });
 
+    $('qrpick-wblock')?.addEventListener('click', ev => {
+        ev.preventDefault();
+        if (sel.wb < 0 || !wbEntries[sel.wb]) { window.toastr?.warning?.(t('lockNone')); return; }
+        const uid = String(wbEntries[sel.wb].uid);
+        const k = lockKey() + '::wb';
+        const cur = localStorage.getItem(k) || '';
+        const btn = ev.currentTarget;
+        if (cur === uid) {
+            localStorage.removeItem(k);
+            btn.classList.remove('active');
+            btn.textContent = '🔓 ' + t('lock');
+            window.toastr?.info?.(t('unlock'));
+        } else {
+            localStorage.setItem(k, uid);
+            btn.classList.add('active');
+            btn.textContent = '🔒 ' + t('lockedOn');
+            window.toastr?.success?.(t('lockedOn') + ': ' + (wbEntries[sel.wb].comment || wbEntries[sel.wb].key?.[0] || uid));
+        }
+    });
+
     $('qrpick-mark')?.addEventListener('click', markDeformed);
     $('qrpick-fix')?.addEventListener('click', fixCorrection);
     $('qrpick-capout')?.addEventListener('click', ev => {
@@ -1160,6 +1192,15 @@ async function openPanel() {
 
         sel[gid] = sel[gid] === idx ? -1 : idx;
         if (gid === 'wb') {
+            const wbLocked = localStorage.getItem(lockKey() + '::wb') || '';
+            if (wbLocked) {
+                const cur = wbEntries[sel.wb] ? String(wbEntries[sel.wb].uid) : '';
+                const target = wbEntries[idx] ? String(wbEntries[idx].uid) : '';
+                if (cur === wbLocked && target !== wbLocked) {
+                    window.toastr?.warning?.(t('lockBlocked'));
+                    return;
+                }
+            }
             renderWb();
         } else {
             panel.querySelectorAll(`.qrpick-item[data-g="${gid}"]`).forEach(node => {
