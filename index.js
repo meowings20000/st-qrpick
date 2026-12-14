@@ -898,9 +898,9 @@ async function openPanel() {
                 } catch (e) { /* ignore */ }
             }
             if (all.length) out += NL + NL + t('refWb') + NL + all.join(NL + NL);
-        } else if (wbEntries.length) {
-            /* 不勾：帶前一頁那個世界書 */
-            out += NL + NL + t('refWb') + NL + wbEntries.map(dumpEntry).join(NL + NL);
+        } else if (sel.wb >= 0 && wbEntries[sel.wb]) {
+            /* 不勾：帶前一頁選中的那一條 */
+            out += NL + NL + t('refWb') + NL + dumpEntry(wbEntries[sel.wb]);
         } else if (wantSome && wbPicked.size) {
             const picked = [...wbPicked].sort((a, b) => a - b).map(i => wbEntries[i]).filter(Boolean);
             if (picked.length) out += NL + NL + t('refWb') + NL + picked.map(dumpEntry).join(NL + NL);
