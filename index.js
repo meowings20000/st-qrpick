@@ -91,6 +91,7 @@ const I18N = {
         useThis: '採用',
         applyFix: '確認套用',
         ctxOrig: '帶上這層完整原文作參考',
+        ctxWbNone: '不帶世界書',
         ctxWbSome: '帶上選取的世界書條目',
         ctxWbAll: '帶上全部世界書（不限長度）',
         ctxRefTitle: '參考資料',
@@ -201,6 +202,7 @@ const I18N = {
         useThis: '采用',
         applyFix: '确认套用',
         ctxOrig: '带上这层完整原文作参考',
+        ctxWbNone: '不带世界书',
         ctxWbSome: '带上选取的世界书条目',
         ctxWbAll: '带上全部世界书（不限长度）',
         ctxRefTitle: '参考资料',
@@ -311,6 +313,7 @@ const I18N = {
         useThis: 'Use',
         applyFix: 'Apply',
         ctxOrig: 'Full message',
+        ctxWbNone: 'No world info',
         ctxWbSome: 'Selected world info',
         ctxWbAll: 'All world info',
         ctxRefTitle: 'Reference',
@@ -512,7 +515,7 @@ async function openPanel() {
     html += `<input id="qrpick-model" list="qrpick-modellist" placeholder="${esc(t('model'))}" value="${esc(cfg.model)}">`;
     html += `<button id="qrpick-fetchmodels" type="button">${esc(t('fetchModels'))}</button>`;
     html += '</div>';
-    html += '<datalist id="qrpick-modellist"></datalist>';
+    html += '<div class="qrpick-modellist" id="qrpick-modellist"></div>';
     html += `<input id="qrpick-key" type="password" placeholder="${esc(t('apiKey'))}" value="${esc(cfg.key)}">`;
     html += `<div class="qrpick-row"><button id="qrpick-test">${esc(t('test'))}</button></div>`;
     html += `<div class="qrpick-set-title" style="margin-top:10px">${esc(t('scopeLabel'))}</div>`;
@@ -521,8 +524,10 @@ async function openPanel() {
     html += `<input id="qrpick-mem" placeholder="${esc(t('memPh'))}" value="${esc(localStorage.getItem('qrpick_mem_name') || '')}">`;
     html += `<div class="qrpick-set-title" style="margin-top:10px">${esc(t('ctxRefTitle'))}</div>`;
     html += `<label class="qrpick-check"><input type="checkbox" id="qrpick-ctx-orig"${localStorage.getItem('qrpick_ctx_orig') === '1' ? ' checked' : ''}> ${esc(t('ctxOrig'))}</label>`;
-    html += `<label class="qrpick-check"><input type="checkbox" id="qrpick-ctx-wbsome"${localStorage.getItem('qrpick_ctx_wbsome') === '1' ? ' checked' : ''}> ${esc(t('ctxWbSome'))}</label>`;
-    html += `<label class="qrpick-check"><input type="checkbox" id="qrpick-ctx-wball"${localStorage.getItem('qrpick_ctx_wball') === '1' ? ' checked' : ''}> ${esc(t('ctxWbAll'))}</label>`;
+    const wbref = localStorage.getItem('qrpick_wbref') || 'none';
+    html += `<label class="qrpick-check"><input type="radio" name="qrpick-wbref" value="none"${wbref === 'none' ? ' checked' : ''}> ${esc(t('ctxWbNone'))}</label>`;
+    html += `<label class="qrpick-check"><input type="radio" name="qrpick-wbref" value="some"${wbref === 'some' ? ' checked' : ''}> ${esc(t('ctxWbSome'))}</label>`;
+    html += `<label class="qrpick-check"><input type="radio" name="qrpick-wbref" value="all"${wbref === 'all' ? ' checked' : ''}> ${esc(t('ctxWbAll'))}</label>`;
     html += `<div class="qrpick-set-title" style="margin-top:10px">${esc(t('language'))}</div>`;
     html += '<div class="qrpick-lang">';
     html += `<button class="qrpick-langbtn ${lang === 'zh' ? 'active' : ''}" data-lang="zh">繁體</button>`;
@@ -658,16 +663,9 @@ async function openPanel() {
     renderWb();
 
     const ctxOrigEl = $('qrpick-ctx-orig');
-    const ctxWbSomeEl = $('qrpick-ctx-wbsome');
-    const ctxWbAllEl = $('qrpick-ctx-wball');
     if (ctxOrigEl) ctxOrigEl.addEventListener('change', () => localStorage.setItem('qrpick_ctx_orig', ctxOrigEl.checked ? '1' : ''));
-    if (ctxWbSomeEl) ctxWbSomeEl.addEventListener('change', () => {
-        localStorage.setItem('qrpick_ctx_wbsome', ctxWbSomeEl.checked ? '1' : '');
-        if (ctxWbSomeEl.checked && ctxWbAllEl) { ctxWbAllEl.checked = false; localStorage.setItem('qrpick_ctx_wball', ''); }
-    });
-    if (ctxWbAllEl) ctxWbAllEl.addEventListener('change', () => {
-        localStorage.setItem('qrpick_ctx_wball', ctxWbAllEl.checked ? '1' : '');
-        if (ctxWbAllEl.checked && ctxWbSomeEl) { ctxWbSomeEl.checked = false; localStorage.setItem('qrpick_ctx_wbsome', ''); }
+    panel.querySelectorAll('input[name="qrpick-wbref"]').forEach(r => {
+        r.addEventListener('change', () => { if (r.checked) localStorage.setItem('qrpick_wbref', r.value); });
     });
 
     const scopeInput = $('qrpick-scope');
@@ -876,8 +874,9 @@ async function openPanel() {
 
     const buildExtra = (msgIdx) => {
         const wantOrig = localStorage.getItem('qrpick_ctx_orig') === '1';
-        const wantSome = localStorage.getItem('qrpick_ctx_wbsome') === '1';
-        const wantAll = localStorage.getItem('qrpick_ctx_wball') === '1';
+        const wbref = localStorage.getItem('qrpick_wbref') || 'none';
+        const wantSome = wbref === 'some';
+        const wantAll = wbref === 'all';
         if (!wantOrig && !wantSome && !wantAll) return '';
 
         const NL = String.fromCharCode(10);
@@ -1289,7 +1288,10 @@ async function openPanel() {
             const j = await res.json();
             const arr = (j?.data || j?.models || []).map(x => x.id || x.name || x.model).filter(Boolean);
             const dl = $('qrpick-modellist');
-            if (dl) dl.innerHTML = arr.map(m => `<option value="${esc(m)}"></option>`).join('');
+            if (dl) {
+                dl.innerHTML = arr.map(m => `<div class="qrpick-modelopt" data-m="${esc(m)}">${esc(m)}</div>`).join('');
+                dl.style.display = arr.length ? 'block' : 'none';
+            }
             if (arr.length && !readCfg().model) $('qrpick-model').value = arr[0];
             say(t('modelsOk')(arr.length));
             window.toastr?.success?.(t('modelsOk')(arr.length));
@@ -1297,6 +1299,15 @@ async function openPanel() {
             say(t('modelsFail') + e.message);
             window.toastr?.error?.(t('modelsFail') + e.message);
         }
+    });
+
+    $('qrpick-modellist')?.addEventListener('click', ev => {
+        const opt = ev.target.closest('.qrpick-modelopt');
+        if (!opt) return;
+        const inp = $('qrpick-model');
+        if (inp) inp.value = opt.dataset.m;
+        $('qrpick-modellist').style.display = 'none';
+        saveCfg();
     });
 
     $('qrpick-test').addEventListener('click', async () => {
