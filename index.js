@@ -438,6 +438,7 @@ async function openPanel() {
     }
     html += '<div class="qrpick-list">';
     /* 正則（靜態） */
+    html += '<div class="qrpick-group" id="qrpick-group-regex">';
     {
         const g = groups[0];
         const lockedId = localStorage.getItem(lockKey()) || '';
@@ -456,7 +457,9 @@ async function openPanel() {
             html += `<div class="qrpick-item ${on ? 'on-regex' : ''}${dim ? ' qrpick-locked-dim' : ''}" data-g="${g.id}" data-i="${i}">${on ? '●' : '○'} ${esc(label)}</div>`;
         });
     }
+    html += '</div>';
     /* 世界書（可搜尋 + 可隱藏 TavernDB-） */
+    html += '<div class="qrpick-group" id="qrpick-group-wb">';
     {
         const g = groups[1];
         const wbLocked = localStorage.getItem(lockKey() + '::wb') || '';
@@ -472,6 +475,7 @@ async function openPanel() {
         html += '</div>';
         html += '<div id="qrpick-wblist"></div>';
     }
+    html += '</div>';
     html += '</div></div>';
 
     html += '<div class="qrpick-right">';
@@ -626,8 +630,6 @@ async function openPanel() {
                 sel.wb = idx;
                 renderWb();
 
-    /* 開面板先自動掃一次，不用手動按 */
-    setTimeout(() => { try { runCapture(); } catch (e) { /* ignore */ } }, 80);
                 show('wb', idx);
             }
         });
@@ -1114,6 +1116,12 @@ async function openPanel() {
         out.innerHTML = html;
     };
 
+    if (groups[0].items.length) {
+        if (sel.cregex < 0) sel.cregex = 0;
+        show('cregex', sel.cregex);
+        runCapture();
+    }
+
 
 
     $('qrpick-lock')?.addEventListener('click', ev => {
@@ -1215,8 +1223,7 @@ async function openPanel() {
         if (gid === 'cregex') runCapture();
     });
 
-    if (groups[0].items.length) show('cregex', sel.cregex);
-    else if (groups[1].items.length) show('wb', sel.wb);
+    if (groups[0].items.length === 0 && groups[1].items.length) show('wb', sel.wb);
 
     const readCfg = () => ({
         base: ($('qrpick-base').value || '').trim().replace(/\/+$/, ''),

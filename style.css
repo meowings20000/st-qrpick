@@ -1247,3 +1247,30 @@ mark.qrpick-mark {
     text-overflow: ellipsis;
     white-space: nowrap;
 }
+
+/* ── 分組內各自 sticky：滑出該區標題就讓位 ────────── */
+.qrpick-group {
+    position: relative;
+}
+
+.qrpick-group .qrpick-sec-row {
+    position: sticky;
+    top: 0;
+    z-index: 4;
+    background: #1c1a26;
+    padding: 6px 2px 7px;
+    border-bottom: 1px solid rgba(255, 255, 255, .07);
+    box-shadow: 0 6px 10px -8px rgba(0, 0, 0, .9);
+}
+
+.qrpick-group .qrpick-wbtools {
+    position: sticky;
+    top: 31px;
+    z-index: 3;
+    background: #1c1a26;
+    padding-bottom: 6px;
+}
+
+#qrpick-group-wb {
+    margin-top: 4px;
+}
