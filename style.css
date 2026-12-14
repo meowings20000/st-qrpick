@@ -1158,3 +1158,54 @@ mark.qrpick-mark {
     opacity: .28 !important;
     cursor: not-allowed !important;
 }
+
+/* ── 右上角關閉 ───────────────────────────────── */
+.qrpick-x {
+    cursor: pointer;
+    font-size: 14px;
+    opacity: .45;
+    padding: 2px 6px;
+    margin-left: 4px;
+    border-radius: 6px;
+    user-select: none;
+    transition: opacity .15s, background .15s;
+}
+
+.qrpick-x:hover {
+    opacity: 1;
+    background: rgba(255, 90, 120, .22);
+    color: #ffb3c0;
+}
+
+/* ── 命中樣本：不透明，避免穿透看到底層 ─────────── */
+.qrpick-capsample {
+    background: #1a1822 !important;
+    border: 1px solid rgba(255, 255, 255, .1) !important;
+    border-radius: 9px;
+    padding: 10px 12px !important;
+    margin-top: 8px;
+    position: relative;
+    z-index: 1;
+}
+
+.qrpick-capsample .qrpick-capm0 {
+    background: #12101a !important;
+    border: 1px solid rgba(255, 255, 255, .06);
+    color: #a8e6a1;
+    margin: 6px 0 0 !important;
+    padding: 8px 10px !important;
+    border-radius: 7px;
+    max-height: 180px;
+    overflow: auto;
+}
+
+.qrpick-capout {
+    background: #15131d !important;
+    border: 1px solid rgba(255, 255, 255, .07);
+    border-radius: 9px;
+}
+
+/* 底部沒有按鈕了，收掉多餘留白 */
+.qrpick-panel {
+    padding-bottom: 16px !important;
+}

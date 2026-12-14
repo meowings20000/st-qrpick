@@ -419,6 +419,7 @@ async function openPanel() {
     html += `<span class="qrpick-sub">${esc(t('subtitle'))}</span>`;
     html += `<span class="qrpick-spacer"></span>`;
     html += `<span class="qrpick-gear" id="qrpick-gear" title="${esc(t('settings'))}">⚙</span>`;
+    html += `<span class="qrpick-x" id="qrpick-x" title="${esc(t('close'))}">✕</span>`;
     html += '</div>';
 
     html += '<div class="qrpick-cols">';
@@ -492,7 +493,7 @@ async function openPanel() {
     html += `<button class="qrpick-langbtn ${lang === 'en' ? 'active' : ''}" data-lang="en">English</button>`;
     html += '</div></div>';
 
-    html += `<div class="qrpick-footer"><button id="qrpick-apply">${esc(t('apply'))}</button><button id="qrpick-cancel">${esc(t('close'))}</button></div>`;
+
 
     const dlg = document.createElement('dialog');
     dlg.id = 'qrpick-dialog';
@@ -1212,36 +1213,12 @@ async function openPanel() {
     });
 
 
-    const close = async apply => {
+    const close = async () => {
         try { dlg.close(); } catch { /* ignore */ }
         dlg.remove();
-        if (!apply) return;
-
-        cfgSave(readCfg());
-
-        let changedR = 0, changedW = 0;
-        for (const g of groups) {
-            g.items.forEach((it, i) => {
-                const want = sel[g.id] === i;
-                if (g.on(it) !== want) {
-                    g.set(it, want);
-                    if (g.kind === 'regex') changedR++; else changedW++;
-                }
-            });
-        }
-
-        if (changedR) saveSettingsDebounced();
-        if (changedW && wbName) {
-            const ctx2 = getContext();
-            const data = await ctx2.loadWorldInfo(wbName);
-            data.entries = Object.fromEntries(wbEntries.map(e => [e.uid, e]));
-            await ctx2.saveWorldInfo(wbName, data);
-        }
-        if (changedR || changedW) toast?.success?.(t('applied')(changedR, changedW));
     };
 
-    $('qrpick-apply').addEventListener('click', () => close(true));
-    $('qrpick-cancel').addEventListener('click', () => close(false));
+    $('qrpick-x').addEventListener('click', () => close(false));
     dlg.addEventListener('click', ev => { if (ev.target === dlg) close(false); });
     dlg.addEventListener('cancel', ev => { ev.preventDefault(); close(false); });
 }
