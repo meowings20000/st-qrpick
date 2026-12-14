@@ -15,7 +15,7 @@ const I18N = {
         empty: '沒有項目',
         previewHint: '點左邊項目預覽原文',
         settings: '設定',
-        apiSection: '自訂 API（重生用）',
+        apiSection: '自訂 API（修復用）',
         baseUrl: 'Base URL 例: https://api.example.com/v1',
         model: 'Model',
         apiKey: 'API Key',
@@ -125,7 +125,7 @@ const I18N = {
         empty: '没有项目',
         previewHint: '点左边项目预览原文',
         settings: '设置',
-        apiSection: '自定义 API（重生用）',
+        apiSection: '自定义 API（修复用）',
         baseUrl: 'Base URL 例: https://api.example.com/v1',
         model: 'Model',
         apiKey: 'API Key',
@@ -235,7 +235,7 @@ const I18N = {
         empty: 'no entries',
         previewHint: 'Click an item to preview',
         settings: 'Settings',
-        apiSection: 'Custom API (for regen)',
+        apiSection: 'Custom API (for repair)',
         baseUrl: 'Base URL e.g. https://api.example.com/v1',
         model: 'Model',
         apiKey: 'API Key',
@@ -429,6 +429,11 @@ async function openPanel() {
     if (lockedRegex) {
         const li = groups[0].items.findIndex(it => (it.id || it.scriptName || '') === lockedRegex);
         if (li >= 0) sel.cregex = li;
+    }
+
+    /* 世界書參考選項互斥（避免兩個同時亮） */
+    if (localStorage.getItem('qrpick_ctx_wbsome') === '1' && localStorage.getItem('qrpick_ctx_wball') === '1') {
+        localStorage.removeItem('qrpick_ctx_wbsome');
     }
 
     const cfg = cfgLoad();
