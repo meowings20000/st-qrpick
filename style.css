@@ -1209,3 +1209,25 @@ mark.qrpick-mark {
 .qrpick-panel {
     padding-bottom: 16px !important;
 }
+
+/* ── 正則標題（含鎖定鈕）黏在頂部，滑動不會跑走 ──── */
+.qrpick-list .qrpick-sec-row {
+    position: sticky;
+    top: -1px;
+    z-index: 4;
+    background: #1c1a26;
+    padding: 6px 2px 7px;
+    margin-top: 0 !important;
+    border-bottom: 1px solid rgba(255, 255, 255, .07);
+    box-shadow: 0 6px 10px -8px rgba(0, 0, 0, .9);
+}
+
+/* 第一個分組標題（正則）也一起黏 */
+.qrpick-list > .qrpick-sec-row:first-child {
+    top: -1px;
+}
+
+#qrpick-lock {
+    position: relative;
+    z-index: 5;
+}
