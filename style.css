@@ -1344,3 +1344,34 @@ mark.qrpick-mark {
         overflow-y: auto !important;
     }
 }
+
+/* ── 修正：世界書標題與 DB/👁 重疊 ─────────────────── */
+.qrpick-group .qrpick-sec-row {
+    position: sticky;
+    top: 0;
+    z-index: 6;
+    display: flex !important;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 36px;
+    box-sizing: border-box;
+    background: #1c1a26;
+    padding: 6px 2px;
+    margin: 0 !important;
+}
+
+.qrpick-group .qrpick-wbtools {
+    position: sticky;
+    top: 36px;
+    z-index: 5;
+    background: #1c1a26;
+    padding: 6px 0 8px;
+    margin: 0 !important;
+    border-bottom: 1px solid rgba(255, 255, 255, .05);
+}
+
+/* 正則區沒有工具列，讓第一項不要貼太緊 */
+#qrpick-group-regex .qrpick-sec-row + .qrpick-item {
+    margin-top: 6px !important;
+}
