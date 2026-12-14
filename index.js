@@ -92,8 +92,8 @@ const I18N = {
         applyFix: '確認套用',
         ctxOrig: '帶上這層完整原文作參考',
         ctxWbNone: '不帶世界書',
-        ctxWbSome: '帶上選取的世界書條目',
-        ctxWbAll: '帶上全部世界書（不限長度）',
+        ctxWb: '帶上世界書作參考',
+        ctxWbAll: '改為帶上全部世界書（不限長度）',
         ctxRefTitle: '參考資料',
         refOrig: '【這一層的完整原文（參考）】',
         refWb: '【世界書設定（參考）】',
@@ -203,8 +203,8 @@ const I18N = {
         applyFix: '确认套用',
         ctxOrig: '带上这层完整原文作参考',
         ctxWbNone: '不带世界书',
-        ctxWbSome: '带上选取的世界书条目',
-        ctxWbAll: '带上全部世界书（不限长度）',
+        ctxWb: '带上世界书作参考',
+        ctxWbAll: '改为带上全部世界书（不限长度）',
         ctxRefTitle: '参考资料',
         refOrig: '【这一层的完整原文（参考）】',
         refWb: '【世界书设定（参考）】',
@@ -314,8 +314,8 @@ const I18N = {
         applyFix: 'Apply',
         ctxOrig: 'Full message',
         ctxWbNone: 'No world info',
-        ctxWbSome: 'Selected world info',
-        ctxWbAll: 'All world info',
+        ctxWb: 'Include world info as reference',
+        ctxWbAll: 'Send all world info (no limit)',
         ctxRefTitle: 'Reference',
         refOrig: '[Full message for reference]',
         refWb: '[World info for reference]',
@@ -525,8 +525,8 @@ async function openPanel() {
     html += `<div class="qrpick-set-title" style="margin-top:10px">${esc(t('ctxRefTitle'))}</div>`;
     html += `<label class="qrpick-check"><input type="checkbox" id="qrpick-ctx-orig"${localStorage.getItem('qrpick_ctx_orig') === '1' ? ' checked' : ''}> ${esc(t('ctxOrig'))}</label>`;
     const wbref = localStorage.getItem('qrpick_wbref') || 'none';
-    html += `<label class="qrpick-check"><input type="checkbox" id="qrpick-ctx-wbsome"${wbref === 'some' ? ' checked' : ''}> ${esc(t('ctxWbSome'))}</label>`;
-    html += `<label class="qrpick-check"><input type="checkbox" id="qrpick-ctx-wball"${wbref === 'all' ? ' checked' : ''}> ${esc(t('ctxWbAll'))}</label>`;
+    html += `<label class="qrpick-check"><input type="checkbox" id="qrpick-ctx-wb"${wbref === 'on' ? ' checked' : ''}> ${esc(t('ctxWb'))}</label>`;
+    html += `<label class="qrpick-check" id="qrpick-ctx-wball-row"${wbref === 'on' ? '' : ' style="display:none"'}><input type="checkbox" id="qrpick-ctx-wball"${wbref === 'on' && localStorage.getItem('qrpick_wb_all') === '1' ? ' checked' : ''}> ${esc(t('ctxWbAll'))}</label>`;
     html += `<div class="qrpick-set-title" style="margin-top:10px">${esc(t('language'))}</div>`;
     html += '<div class="qrpick-lang">';
     html += `<button class="qrpick-langbtn ${lang === 'zh' ? 'active' : ''}" data-lang="zh">繁體</button>`;
@@ -664,14 +664,16 @@ async function openPanel() {
     const ctxOrigEl = $('qrpick-ctx-orig');
     if (ctxOrigEl) ctxOrigEl.addEventListener('change', () => localStorage.setItem('qrpick_ctx_orig', ctxOrigEl.checked ? '1' : ''));
 
-    const setWbref = v => {
-        localStorage.setItem('qrpick_wbref', v);
-        const a = $('qrpick-ctx-wbsome'), b = $('qrpick-ctx-wball');
-        if (a) a.checked = v === 'some';
-        if (b) b.checked = v === 'all';
-    };
-    $('qrpick-ctx-wbsome')?.addEventListener('change', () => setWbref($('qrpick-ctx-wbsome').checked ? 'some' : 'none'));
-    $('qrpick-ctx-wball')?.addEventListener('change', () => setWbref($('qrpick-ctx-wball').checked ? 'all' : 'none'));
+    $('qrpick-ctx-wb')?.addEventListener('change', () => {
+        const on = $('qrpick-ctx-wb').checked;
+        localStorage.setItem('qrpick_wbref', on ? 'on' : 'none');
+        const row = $('qrpick-ctx-wball-row');
+        if (row) row.style.display = on ? '' : 'none';
+        if (!on) { const b = $('qrpick-ctx-wball'); if (b) b.checked = false; localStorage.removeItem('qrpick_wb_all'); }
+    });
+    $('qrpick-ctx-wball')?.addEventListener('change', () => {
+        localStorage.setItem('qrpick_wb_all', $('qrpick-ctx-wball').checked ? '1' : '');
+    });
 
     const scopeInput = $('qrpick-scope');
     if (scopeInput) {
@@ -880,8 +882,8 @@ async function openPanel() {
     const buildExtra = (msgIdx) => {
         const wantOrig = localStorage.getItem('qrpick_ctx_orig') === '1';
         const wbref = localStorage.getItem('qrpick_wbref') || 'none';
-        const wantSome = wbref === 'some';
-        const wantAll = wbref === 'all';
+        const wantAll = wbref === 'on' && localStorage.getItem('qrpick_wb_all') === '1';
+        const wantSome = wbref === 'on' && !wantAll;
         if (!wantOrig && !wantSome && !wantAll) return '';
 
         const NL = String.fromCharCode(10);
