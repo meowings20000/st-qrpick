@@ -20,6 +20,10 @@ const I18N = {
         model: 'Model',
         apiKey: 'API Key',
         test: '測試連線',
+        fetchModels: '抓取模型',
+        fetching: '抓取中…',
+        modelsOk: n => `取得 ${n} 個模型`,
+        modelsFail: '模型列表抓取失敗：',
         regen: '重生',
         language: '語言',
         apply: '套用',
@@ -126,6 +130,10 @@ const I18N = {
         model: 'Model',
         apiKey: 'API Key',
         test: '测试连接',
+        fetchModels: '抓取模型',
+        fetching: '抓取中…',
+        modelsOk: n => `取得 ${n} 个模型`,
+        modelsFail: '模型列表抓取失败：',
         regen: '重生',
         language: '语言',
         apply: '应用',
@@ -232,6 +240,10 @@ const I18N = {
         model: 'Model',
         apiKey: 'API Key',
         test: 'Test',
+        fetchModels: 'Models',
+        fetching: 'Fetching…',
+        modelsOk: n => `${n} models`,
+        modelsFail: 'Model list failed: ',
         regen: 'Regen',
         language: 'Language',
         apply: 'Apply',
@@ -491,7 +503,11 @@ async function openPanel() {
     html += `<div class="qrpick-settings-head"><span>${esc(t('settings'))}</span><span class="qrpick-settings-close" id="qrpick-settings-close">✕</span></div>`;
     html += `<div class="qrpick-set-title">${esc(t('apiSection'))}</div>`;
     html += `<input id="qrpick-base" placeholder="${esc(t('baseUrl'))}" value="${esc(cfg.base)}">`;
-    html += `<input id="qrpick-model" placeholder="${esc(t('model'))}" value="${esc(cfg.model)}">`;
+    html += '<div class="qrpick-modelrow">';
+    html += `<input id="qrpick-model" list="qrpick-modellist" placeholder="${esc(t('model'))}" value="${esc(cfg.model)}">`;
+    html += `<button id="qrpick-fetchmodels" type="button">${esc(t('fetchModels'))}</button>`;
+    html += '</div>';
+    html += '<datalist id="qrpick-modellist"></datalist>';
     html += `<input id="qrpick-key" type="password" placeholder="${esc(t('apiKey'))}" value="${esc(cfg.key)}">`;
     html += `<div class="qrpick-row"><button id="qrpick-test">${esc(t('test'))}</button></div>`;
     html += `<div class="qrpick-set-title" style="margin-top:10px">${esc(t('scopeLabel'))}</div>`;
@@ -1255,6 +1271,28 @@ async function openPanel() {
         if (!txt) throw new Error(t('noResp'));
         return txt;
     };
+
+    $('qrpick-fetchmodels')?.addEventListener('click', async () => {
+        const c = readCfg();
+        if (!c.base) { window.toastr?.warning?.(t('needCfg')); return; }
+        say(t('fetching'));
+        try {
+            const res = await fetch(c.base + '/models', {
+                headers: c.key ? { Authorization: 'Bearer ' + c.key } : {},
+            });
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            const j = await res.json();
+            const arr = (j?.data || j?.models || []).map(x => x.id || x.name || x.model).filter(Boolean);
+            const dl = $('qrpick-modellist');
+            if (dl) dl.innerHTML = arr.map(m => `<option value="${esc(m)}"></option>`).join('');
+            if (arr.length && !readCfg().model) $('qrpick-model').value = arr[0];
+            say(t('modelsOk')(arr.length));
+            window.toastr?.success?.(t('modelsOk')(arr.length));
+        } catch (e) {
+            say(t('modelsFail') + e.message);
+            window.toastr?.error?.(t('modelsFail') + e.message);
+        }
+    });
 
     $('qrpick-test').addEventListener('click', async () => {
         cfgSave(readCfg());

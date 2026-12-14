@@ -1375,3 +1375,22 @@ mark.qrpick-mark {
 #qrpick-group-regex .qrpick-sec-row + .qrpick-item {
     margin-top: 6px !important;
 }
+
+/* ── 模型抓取 ─────────────────────────────────── */
+.qrpick-modelrow {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+}
+
+.qrpick-modelrow input {
+    flex: 1;
+    min-width: 0;
+}
+
+.qrpick-modelrow button {
+    flex: 0 0 auto;
+    white-space: nowrap;
+    padding: 6px 11px !important;
+    font-size: 11.5px !important;
+}
