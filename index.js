@@ -524,9 +524,9 @@ async function openPanel() {
     html += `<input id="qrpick-mem" placeholder="${esc(t('memPh'))}" value="${esc(localStorage.getItem('qrpick_mem_name') || '')}">`;
     html += `<div class="qrpick-set-title" style="margin-top:10px">${esc(t('ctxRefTitle'))}</div>`;
     html += `<label class="qrpick-check"><input type="checkbox" id="qrpick-ctx-orig"${localStorage.getItem('qrpick_ctx_orig') === '1' ? ' checked' : ''}> ${esc(t('ctxOrig'))}</label>`;
-    const wbref = localStorage.getItem('qrpick_wbref') || 'none';
-    html += `<label class="qrpick-check"><input type="checkbox" id="qrpick-ctx-wb"${wbref === 'on' ? ' checked' : ''}> ${esc(t('ctxWb'))}</label>`;
-    html += `<label class="qrpick-check" id="qrpick-ctx-wball-row"${wbref === 'on' ? '' : ' style="display:none"'}><input type="checkbox" id="qrpick-ctx-wball"${wbref === 'on' && localStorage.getItem('qrpick_wb_all') === '1' ? ' checked' : ''}> ${esc(t('ctxWbAll'))}</label>`;
+    const wbref = localStorage.getItem('qrpick_wbref') || 'default';
+    html += `<label class="qrpick-check"><input type="checkbox" id="qrpick-ctx-wbsome"${wbref === 'some' ? ' checked' : ''}> ${esc(t('ctxWbSome'))}</label>`;
+    html += `<label class="qrpick-check"><input type="checkbox" id="qrpick-ctx-wball"${wbref === 'all' ? ' checked' : ''}> ${esc(t('ctxWbAll'))}</label>`;
     html += `<div class="qrpick-set-title" style="margin-top:10px">${esc(t('language'))}</div>`;
     html += '<div class="qrpick-lang">';
     html += `<button class="qrpick-langbtn ${lang === 'zh' ? 'active' : ''}" data-lang="zh">繁體</button>`;
@@ -664,16 +664,14 @@ async function openPanel() {
     const ctxOrigEl = $('qrpick-ctx-orig');
     if (ctxOrigEl) ctxOrigEl.addEventListener('change', () => localStorage.setItem('qrpick_ctx_orig', ctxOrigEl.checked ? '1' : ''));
 
-    $('qrpick-ctx-wb')?.addEventListener('change', () => {
-        const on = $('qrpick-ctx-wb').checked;
-        localStorage.setItem('qrpick_wbref', on ? 'on' : 'none');
-        const row = $('qrpick-ctx-wball-row');
-        if (row) row.style.display = on ? '' : 'none';
-        if (!on) { const b = $('qrpick-ctx-wball'); if (b) b.checked = false; localStorage.removeItem('qrpick_wb_all'); }
-    });
-    $('qrpick-ctx-wball')?.addEventListener('change', () => {
-        localStorage.setItem('qrpick_wb_all', $('qrpick-ctx-wball').checked ? '1' : '');
-    });
+    const setWbref = v => {
+        localStorage.setItem('qrpick_wbref', v);
+        const a = $('qrpick-ctx-wbsome'), b = $('qrpick-ctx-wball');
+        if (a) a.checked = v === 'some';
+        if (b) b.checked = v === 'all';
+    };
+    $('qrpick-ctx-wbsome')?.addEventListener('change', () => setWbref($('qrpick-ctx-wbsome').checked ? 'some' : 'default'));
+    $('qrpick-ctx-wball')?.addEventListener('change', () => setWbref($('qrpick-ctx-wball').checked ? 'all' : 'default'));
 
     const scopeInput = $('qrpick-scope');
     if (scopeInput) {
@@ -881,9 +879,10 @@ async function openPanel() {
 
     const buildExtra = (msgIdx) => {
         const wantOrig = localStorage.getItem('qrpick_ctx_orig') === '1';
-        const wbref = localStorage.getItem('qrpick_wbref') || 'none';
-        const wantAll = wbref === 'on' && localStorage.getItem('qrpick_wb_all') === '1';
-        const wantSome = wbref === 'on' && !wantAll;
+        const wbref = localStorage.getItem('qrpick_wbref') || 'default';
+        const wantAll = wbref === 'all';
+        const wantSome = wbref === 'some';
+        const wantDefault = !wantAll && !wantSome;
         if (!wantOrig && !wantSome && !wantAll) return '';
 
         const NL = String.fromCharCode(10);
@@ -897,7 +896,9 @@ async function openPanel() {
 
         const dumpEntry = e => '■ ' + (e.comment || e.key?.[0] || ('#' + e.uid)) + NL + String(e.content || '');
 
-        if (wantAll && wbEntries.length) {
+        if (wantDefault && wbEntries.length) {
+            out += NL + NL + t('refWb') + NL + wbEntries.map(dumpEntry).join(NL + NL);
+        } else if (wantAll && wbEntries.length) {
             out += NL + NL + t('refWb') + NL + wbEntries.map(dumpEntry).join(NL + NL);
         } else if (wantSome && wbPicked.size) {
             const picked = [...wbPicked].sort((a, b) => a - b).map(i => wbEntries[i]).filter(Boolean);
