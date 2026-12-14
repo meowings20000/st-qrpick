@@ -1119,3 +1119,36 @@ mark.qrpick-mark {
         font-size: 13px !important;
     }
 }
+
+/* ── 正則鎖定 ─────────────────────────────────── */
+.qrpick-sec-row {
+    display: flex !important;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+#qrpick-lock {
+    background: rgba(255, 255, 255, .05) !important;
+    border: 1px solid rgba(255, 255, 255, .12) !important;
+    color: #b9b4cc !important;
+    border-radius: 6px !important;
+    padding: 3px 8px !important;
+    font-size: 10px !important;
+    letter-spacing: 0 !important;
+    text-transform: none !important;
+    cursor: pointer;
+    white-space: nowrap;
+    flex: 0 0 auto;
+}
+
+#qrpick-lock:hover {
+    background: rgba(255, 255, 255, .1) !important;
+    color: #e8e6f0 !important;
+}
+
+#qrpick-lock.active {
+    background: rgba(255, 207, 92, .2) !important;
+    border-color: rgba(255, 207, 92, .5) !important;
+    color: #ffe9a8 !important;
+}

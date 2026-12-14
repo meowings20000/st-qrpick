@@ -68,6 +68,10 @@ const I18N = {
         mark: '標記',
         marked: n => `已框起 ${n} 處`,
         markNone: '沒有可標記的變形段落',
+        lock: '鎖定',
+        unlock: '解除鎖定',
+        lockedOn: '已鎖定',
+        lockNone: '先選一條正則',
         hintCorr: '掃不到變形。若確定有壞掉的段落，請在訊息裡用 [correction] … [/correction] 包起來，再按「修復變形」。',
         scanNone: '沒有候選段落',
         foundCorr: n => `找到 ${n} 段 [correction]`, 
@@ -169,6 +173,10 @@ const I18N = {
         mark: '标记',
         marked: n => `已框起 ${n} 处`,
         markNone: '没有可标记的变形段落',
+        lock: '锁定',
+        unlock: '解除锁定',
+        lockedOn: '已锁定',
+        lockNone: '先选一条正则',
         hintCorr: '扫不到变形。若确定有坏掉的段落，请在消息里用 [correction] … [/correction] 包起来，再按“修复变形”。',
         scanNone: '没有候选段落',
         foundCorr: n => `找到 ${n} 段 [correction]`, 
@@ -270,6 +278,10 @@ const I18N = {
         mark: 'Mark',
         marked: n => `Marked ${n}`,
         markNone: 'Nothing to mark',
+        lock: 'Lock',
+        unlock: 'Unlock',
+        lockedOn: 'Locked',
+        lockNone: 'Pick a regex first',
         hintCorr: 'No deformation detected. If you know a block is broken, wrap it in [correction] … [/correction] then press Fix.',
         scanNone: 'No candidates',
         foundCorr: n => `${n} [correction] block(s)`, 
@@ -329,6 +341,14 @@ function cfgSave(cfg) {
     } catch { /* ignore */ }
 }
 
+const lockKey = () => {
+    const ctx = getContext();
+    const chid = ctx.characterId;
+    const ch = chid !== undefined && chid !== null ? ctx.characters?.[chid] : null;
+    const uniq = ch?.avatar || ch?.name || 'nochar';
+    return 'qrpick_locked_regex::' + uniq;
+};
+
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 /* ── data ─────────────────────────────────────── */
@@ -382,6 +402,13 @@ async function openPanel() {
     const sel = {};
     for (const g of groups) sel[g.id] = g.items.findIndex(i => g.on(i));
 
+    /* 有鎖定的正則就優先用它 */
+    const lockedRegex = localStorage.getItem(lockKey()) || '';
+    if (lockedRegex) {
+        const li = groups[0].items.findIndex(it => (it.id || it.scriptName || '') === lockedRegex);
+        if (li >= 0) sel.cregex = li;
+    }
+
     const cfg = cfgLoad();
 
     let html = '<div class="qrpick-header">';
@@ -402,7 +429,12 @@ async function openPanel() {
     /* 正則（靜態） */
     {
         const g = groups[0];
-        html += `<div class="qrpick-sec">${esc(g.label)} (${g.items.length})</div>`;
+        const lockedId = localStorage.getItem(lockKey()) || '';
+        const curId = sel.cregex >= 0 ? (g.items[sel.cregex]?.id || g.items[sel.cregex]?.scriptName || '') : '';
+        const isLocked = lockedId && lockedId === curId;
+        html += `<div class="qrpick-sec qrpick-sec-row">${esc(g.label)} (${g.items.length})`
+            + `<button id="qrpick-lock" class="${isLocked ? 'active' : ''}" title="${esc(isLocked ? t('unlock') : t('lock'))}">`
+            + (isLocked ? '🔒 ' + esc(t('lockedOn')) : '🔓 ' + esc(t('lock'))) + '</button></div>';
         if (!g.items.length) html += `<div style="opacity:.5">${esc(t('empty'))}</div>`;
         g.items.forEach((it, i) => {
             const on = sel[g.id] === i;
@@ -1064,6 +1096,27 @@ async function openPanel() {
     };
 
 
+
+    $('qrpick-lock')?.addEventListener('click', ev => {
+        ev.preventDefault();
+        const g = groups[0];
+        if (sel.cregex < 0 || !g.items[sel.cregex]) { window.toastr?.warning?.(t('lockNone')); return; }
+        const it = g.items[sel.cregex];
+        const id = it.id || it.scriptName || '';
+        const cur = localStorage.getItem(lockKey()) || '';
+        const btn = ev.currentTarget;
+        if (cur === id) {
+            localStorage.removeItem(lockKey());
+            btn.classList.remove('active');
+            btn.textContent = '🔓 ' + t('lock');
+            window.toastr?.info?.(t('unlock'));
+        } else {
+            localStorage.setItem(lockKey(), id);
+            btn.classList.add('active');
+            btn.textContent = '🔒 ' + t('lockedOn');
+            window.toastr?.success?.(t('lockedOn') + ': ' + (it.scriptName || it.id));
+        }
+    });
 
     $('qrpick-mark')?.addEventListener('click', markDeformed);
     $('qrpick-fix')?.addEventListener('click', fixCorrection);
