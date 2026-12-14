@@ -512,10 +512,10 @@ async function openPanel() {
     html += `<div class="qrpick-set-title">${esc(t('apiSection'))}</div>`;
     html += `<input id="qrpick-base" placeholder="${esc(t('baseUrl'))}" value="${esc(cfg.base)}">`;
     html += '<div class="qrpick-modelrow">';
-    html += `<input id="qrpick-model" list="qrpick-modellist" placeholder="${esc(t('model'))}" value="${esc(cfg.model)}">`;
+    html += `<input id="qrpick-model" placeholder="${esc(t('model'))}" value="${esc(cfg.model)}" autocomplete="off">`;
     html += `<button id="qrpick-fetchmodels" type="button">${esc(t('fetchModels'))}</button>`;
     html += '</div>';
-    html += '<div class="qrpick-modellist" id="qrpick-modellist"></div>';
+    html += '<div class="qrpick-modellist" id="qrpick-modellist" style="display:none"></div>';
     html += `<input id="qrpick-key" type="password" placeholder="${esc(t('apiKey'))}" value="${esc(cfg.key)}">`;
     html += `<div class="qrpick-row"><button id="qrpick-test">${esc(t('test'))}</button></div>`;
     html += `<div class="qrpick-set-title" style="margin-top:10px">${esc(t('scopeLabel'))}</div>`;
@@ -525,9 +525,8 @@ async function openPanel() {
     html += `<div class="qrpick-set-title" style="margin-top:10px">${esc(t('ctxRefTitle'))}</div>`;
     html += `<label class="qrpick-check"><input type="checkbox" id="qrpick-ctx-orig"${localStorage.getItem('qrpick_ctx_orig') === '1' ? ' checked' : ''}> ${esc(t('ctxOrig'))}</label>`;
     const wbref = localStorage.getItem('qrpick_wbref') || 'none';
-    html += `<label class="qrpick-check"><input type="radio" name="qrpick-wbref" value="none"${wbref === 'none' ? ' checked' : ''}> ${esc(t('ctxWbNone'))}</label>`;
-    html += `<label class="qrpick-check"><input type="radio" name="qrpick-wbref" value="some"${wbref === 'some' ? ' checked' : ''}> ${esc(t('ctxWbSome'))}</label>`;
-    html += `<label class="qrpick-check"><input type="radio" name="qrpick-wbref" value="all"${wbref === 'all' ? ' checked' : ''}> ${esc(t('ctxWbAll'))}</label>`;
+    html += `<label class="qrpick-check"><input type="checkbox" id="qrpick-ctx-wbsome"${wbref === 'some' ? ' checked' : ''}> ${esc(t('ctxWbSome'))}</label>`;
+    html += `<label class="qrpick-check"><input type="checkbox" id="qrpick-ctx-wball"${wbref === 'all' ? ' checked' : ''}> ${esc(t('ctxWbAll'))}</label>`;
     html += `<div class="qrpick-set-title" style="margin-top:10px">${esc(t('language'))}</div>`;
     html += '<div class="qrpick-lang">';
     html += `<button class="qrpick-langbtn ${lang === 'zh' ? 'active' : ''}" data-lang="zh">繁體</button>`;
@@ -664,9 +663,15 @@ async function openPanel() {
 
     const ctxOrigEl = $('qrpick-ctx-orig');
     if (ctxOrigEl) ctxOrigEl.addEventListener('change', () => localStorage.setItem('qrpick_ctx_orig', ctxOrigEl.checked ? '1' : ''));
-    panel.querySelectorAll('input[name="qrpick-wbref"]').forEach(r => {
-        r.addEventListener('change', () => { if (r.checked) localStorage.setItem('qrpick_wbref', r.value); });
-    });
+
+    const setWbref = v => {
+        localStorage.setItem('qrpick_wbref', v);
+        const a = $('qrpick-ctx-wbsome'), b = $('qrpick-ctx-wball');
+        if (a) a.checked = v === 'some';
+        if (b) b.checked = v === 'all';
+    };
+    $('qrpick-ctx-wbsome')?.addEventListener('change', () => setWbref($('qrpick-ctx-wbsome').checked ? 'some' : 'none'));
+    $('qrpick-ctx-wball')?.addEventListener('change', () => setWbref($('qrpick-ctx-wball').checked ? 'all' : 'none'));
 
     const scopeInput = $('qrpick-scope');
     if (scopeInput) {
@@ -1299,6 +1304,23 @@ async function openPanel() {
             say(t('modelsFail') + e.message);
             window.toastr?.error?.(t('modelsFail') + e.message);
         }
+    });
+
+    $('qrpick-model')?.addEventListener('focus', () => {
+        const dl = $('qrpick-modellist');
+        if (dl && dl.children.length) dl.style.display = 'block';
+    });
+    $('qrpick-model')?.addEventListener('input', () => {
+        const dl = $('qrpick-modellist');
+        if (!dl) return;
+        const q = $('qrpick-model').value.trim().toLowerCase();
+        let vis = 0;
+        [...dl.children].forEach(el => {
+            const show = !q || el.dataset.m.toLowerCase().includes(q);
+            el.style.display = show ? '' : 'none';
+            if (show) vis++;
+        });
+        dl.style.display = vis ? 'block' : 'none';
     });
 
     $('qrpick-modellist')?.addEventListener('click', ev => {
