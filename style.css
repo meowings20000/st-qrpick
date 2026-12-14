@@ -1274,3 +1274,73 @@ mark.qrpick-mark {
 #qrpick-group-wb {
     margin-top: 4px;
 }
+
+/* ── 滾動修正：面板與各區都能滾到底 ──────────────── */
+.qrpick-panel {
+    overflow-y: auto !important;
+    overflow-x: hidden;
+}
+
+.qrpick-cols {
+    height: auto !important;
+    min-height: 0;
+}
+
+.qrpick-left {
+    max-height: none !important;
+}
+
+.qrpick-list {
+    max-height: 46vh;
+    overflow-y: auto;
+}
+
+.qrpick-preview {
+    min-height: 110px;
+    max-height: 34vh !important;
+    overflow-y: auto !important;
+}
+
+.qrpick-cap {
+    max-height: none !important;
+    flex: 0 0 auto;
+}
+
+.qrpick-capout {
+    max-height: 42vh;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch;
+}
+
+.qrpick-capsample .qrpick-capm0 {
+    max-height: 220px;
+    overflow-y: auto;
+}
+
+/* 手機：更寬裕的滾動區 */
+@media (max-width: 760px) {
+    .qrpick-panel {
+        max-height: 94vh;
+        overflow-y: auto !important;
+    }
+
+    .qrpick-left {
+        max-height: none !important;
+    }
+
+    .qrpick-list {
+        max-height: 30vh;
+        overflow-y: auto;
+    }
+
+    .qrpick-preview {
+        max-height: 26vh !important;
+        min-height: 90px;
+        overflow-y: auto !important;
+    }
+
+    .qrpick-capout {
+        max-height: 46vh;
+        overflow-y: auto !important;
+    }
+}
