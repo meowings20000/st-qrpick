@@ -1,0 +1,1206 @@
+import { getContext, extension_settings } from '../../../extensions.js';
+import { saveSettingsDebounced } from '../../../../script.js';
+
+const CFG_KEY = 'qrpick_custom_api';
+const LANG_KEY = 'qrpick_lang';
+
+/* ── i18n ─────────────────────────────────────── */
+const I18N = {
+    zh: {
+        title: '重生狀態欄',
+        subtitle: '正則 · 世界書',
+        cardRegex: '這張卡的正則',
+        worldbook: '世界書',
+        notFound: '未找到',
+        empty: '沒有項目',
+        previewHint: '點左邊項目預覽原文',
+        settings: '設定',
+        apiSection: '自訂 API（重生用）',
+        baseUrl: 'Base URL 例: https://api.example.com/v1',
+        model: 'Model',
+        apiKey: 'API Key',
+        test: '測試連線',
+        regen: '重生',
+        language: '語言',
+        apply: '套用',
+        close: '關閉',
+        testing: '測試中…',
+        generating: '生成中…',
+        ok: 'OK: ',
+        fail: '失敗: ',
+        connOk: '連線成功',
+        connFail: '連線失敗：',
+        regenOk: '重生完成（自訂 API）',
+        regenFail: '重生失敗：',
+        wroteBack: '已寫回樓層',
+        applied: (r, w) => `已套用：正則 ${r}、世界書 ${w}`,
+        noContent: '沒有可用的對話內容',
+        needCfg: '請填 Base URL 和 Model',
+        noResp: '回應沒有內容',
+        regex: '正則',
+        wb: '世界書',
+        openFail: '重生狀態欄錯誤：',
+        search: '搜尋世界書…',
+        hideDb: '隱藏 TavernDB- 開頭的條目',
+        memLabel: '記憶條目名稱',
+        memPh: '輸入條目名稱或前綴',
+        memPick: '記憶',
+        memHide: '遮蔽記憶',
+        capTitle: 'Capture 測試',
+        capRun: '測試正則',
+        capNoMatch: '沒有匹配',
+        capEmpty: '先選一條正則',
+        capBadRef: 'replace 引用了不存在的群組',
+        capSrcLast: '最後一條',
+        capSrcAll: '全部訊息',
+        capScanned: '條掃描',
+        capMissed: '條漏掉',
+        capSample: '命中樣本',
+        regenSb: '重生狀態欄',
+        regenSbOk: n => `已重繪 ${n} 條訊息`,
+        capRegenHint: '漏掉的條目按「重生狀態欄」重繪',
+        scopeLabel: '樓層範圍（預設只看當前層）',
+        scopePh: '留空 = 當前層；例 3 或 0-10 或 all',
+        deformStat: (n, bad, ok) => `候選 ${n} 段，變形 ${bad} 段，正常 ${ok} 段`,
+        deformNone: '這個範圍內沒有變形',
+        capDeform: '變形偵測',
+        noAnchor: '找不到錨點也無法定位',
+        mark: '標記',
+        marked: n => `已框起 ${n} 處`,
+        markNone: '沒有可標記的變形段落',
+        wrap: '包 correction',
+        fix: '修復',
+        wrapDone: n => `已包起 ${n} 段`,
+        fixDone: n => `已修復 ${n} 段`,
+        corrNone: '沒有 [correction] 段落',
+        fixing: '修復中…',
+        fixFailed: n => `${n} 段修復失敗`,
+        pendingStat: (ok, all) => `預覽：${ok}/${all} 段可修復（確認後才寫入）`,
+        useThis: '採用',
+        applyFix: '確認套用',
+        ctxOrig: '帶上這層完整原文作參考',
+        ctxWbSome: '帶上選取的世界書條目',
+        ctxWbAll: '帶上全部世界書（不限長度）',
+        ctxRefTitle: '參考資料',
+        refOrig: '【這一層的完整原文（參考）】',
+        refWb: '【世界書設定（參考）】',
+        dropFix: '取消',
+        fixPrompt: (find, repl, bad, extra) => [
+            '你是格式修復器。下面是一段從角色扮演輸出中截取出來、結構損壞的狀態欄。',
+            '',
+            '【正確格式必須符合這個正則】',
+            find,
+            '',
+            '【修復後會套用的替換模板（$1 $2 … 是捕獲組）】',
+            repl || '(無)',
+            '',
+            '【損壞的原文】',
+            bad,
+            '',
+            '要求：',
+            '1. 只輸出修復後的完整狀態欄本體，不要包含任何說明文字',
+            '2. 保留原文已有的資料，缺少的欄位依上下文合理補齊；無法判斷就留空位',
+            '3. 不要加 markdown 代碼塊、不要加 ``` 符號',
+            '4. 若原文完全無法辨識，只輸出 EMPTY',
+        ].join(String.fromCharCode(10)) + (extra || ''),
+    },
+    zhcn: {
+        title: '重生状态栏',
+        subtitle: '正则 · 世界书',
+        cardRegex: '这张卡的正则',
+        worldbook: '世界书',
+        notFound: '未找到',
+        empty: '没有项目',
+        previewHint: '点左边项目预览原文',
+        settings: '设置',
+        apiSection: '自定义 API（重生用）',
+        baseUrl: 'Base URL 例: https://api.example.com/v1',
+        model: 'Model',
+        apiKey: 'API Key',
+        test: '测试连接',
+        regen: '重生',
+        language: '语言',
+        apply: '应用',
+        close: '关闭',
+        testing: '测试中…',
+        generating: '生成中…',
+        ok: 'OK: ',
+        fail: '失败: ',
+        connOk: '连接成功',
+        connFail: '连接失败：',
+        regenOk: '重生完成（自定义 API）',
+        regenFail: '重生失败：',
+        wroteBack: '已写回楼层',
+        applied: (r, w) => `已应用：正则 ${r}、世界书 ${w}`,
+        noContent: '没有可用的对话内容',
+        needCfg: '请填 Base URL 和 Model',
+        noResp: '回应没有内容',
+        regex: '正则',
+        wb: '世界书',
+        openFail: '重生状态栏错误：',
+        search: '搜索世界书…',
+        hideDb: '隐藏 TavernDB- 开头的条目',
+        memLabel: '记忆条目名称',
+        memPh: '输入条目名称或前缀',
+        memPick: '记忆',
+        memHide: '遮蔽记忆',
+        capTitle: 'Capture 测试',
+        capRun: '测试正则',
+        capNoMatch: '没有匹配',
+        capEmpty: '先选一条正则',
+        capBadRef: 'replace 引用了不存在的群组',
+        capSrcLast: '最后一条',
+        capSrcAll: '全部消息',
+        capScanned: '条扫描',
+        capMissed: '条漏掉',
+        capSample: '命中样本',
+        regenSb: '重生状态栏',
+        regenSbOk: n => `已重绘 ${n} 条消息`,
+        capRegenHint: '漏掉的条目按「重生状态栏」重绘',
+        scopeLabel: '楼层范围（预设只看当前层）',
+        scopePh: '留空 = 当前层；例 3 或 0-10 或 all',
+        deformStat: (n, bad, ok) => `候选 ${n} 段，变形 ${bad} 段，正常 ${ok} 段`,
+        deformNone: '这个范围内没有变形',
+        capDeform: '变形检测',
+        noAnchor: '找不到锚点也无法定位',
+        mark: '标记',
+        marked: n => `已框起 ${n} 处`,
+        markNone: '没有可标记的变形段落',
+        wrap: '包 correction',
+        fix: '修复',
+        wrapDone: n => `已包起 ${n} 段`,
+        fixDone: n => `已修复 ${n} 段`,
+        corrNone: '没有 [correction] 段落',
+        fixing: '修复中…',
+        fixFailed: n => `${n} 段修复失败`,
+        pendingStat: (ok, all) => `预览：${ok}/${all} 段可修复（确认后才写入）`,
+        useThis: '采用',
+        applyFix: '确认套用',
+        ctxOrig: '带上这层完整原文作参考',
+        ctxWbSome: '带上选取的世界书条目',
+        ctxWbAll: '带上全部世界书（不限长度）',
+        ctxRefTitle: '参考资料',
+        refOrig: '【这一层的完整原文（参考）】',
+        refWb: '【世界书设定（参考）】',
+        dropFix: '取消',
+        fixPrompt: (find, repl, bad, extra) => [
+            '你是格式修复器。下面是一段从角色扮演输出中截取出来、结构损坏的状态栏。',
+            '',
+            '【正确格式必须符合这个正则】',
+            find,
+            '',
+            '【修复后会套用的替换模板（$1 $2 … 是捕获组）】',
+            repl || '(無)',
+            '',
+            '【损坏的原文】',
+            bad,
+            '',
+            '要求：',
+            '1. 只输出修复后的完整状态栏本体，不要包含任何说明文字',
+            '2. 保留原文已有的数据，缺少的字段依上下文合理补齐；无法判断就留空位',
+            '3. 不要加 markdown 代码块、不要加 ``` 符号',
+            '4. 若原文完全无法辨识，只输出 EMPTY',
+        ].join(String.fromCharCode(10)) + (extra || ''),
+    },
+    en: {
+        title: 'Regen Panel',
+        subtitle: 'Regex · World Info',
+        cardRegex: 'Card regex',
+        worldbook: 'World Info',
+        notFound: 'not found',
+        empty: 'no entries',
+        previewHint: 'Click an item to preview',
+        settings: 'Settings',
+        apiSection: 'Custom API (for regen)',
+        baseUrl: 'Base URL e.g. https://api.example.com/v1',
+        model: 'Model',
+        apiKey: 'API Key',
+        test: 'Test',
+        regen: 'Regen',
+        language: 'Language',
+        apply: 'Apply',
+        close: 'Close',
+        testing: 'Testing…',
+        generating: 'Generating…',
+        ok: 'OK: ',
+        fail: 'Failed: ',
+        connOk: 'Connection OK',
+        connFail: 'Connection failed: ',
+        regenOk: 'Regenerated (custom API)',
+        regenFail: 'Regen failed: ',
+        wroteBack: 'Written back',
+        applied: (r, w) => `Applied: ${r} regex, ${w} world info`,
+        noContent: 'No conversation content',
+        needCfg: 'Base URL and Model required',
+        noResp: 'Empty response',
+        regex: 'Regex',
+        wb: 'World Info',
+        openFail: 'Regen panel error: ',
+        search: 'Search world info…',
+        hideDb: 'Hide entries starting with TavernDB-',
+        memLabel: 'Memory entry name',
+        memPh: 'Entry name or prefix',
+        memPick: 'Memory',
+        memHide: 'Mask memory',
+        capTitle: 'Capture test',
+        capRun: 'Test regex',
+        capNoMatch: 'No match',
+        capEmpty: 'Pick a regex first',
+        capBadRef: 'replace references a missing group',
+        capSrcLast: 'Last message',
+        capSrcAll: 'All messages',
+        capScanned: 'scanned',
+        capMissed: 'missed',
+        capSample: 'Sample hit',
+        regenSb: 'Rebuild status',
+        regenSbOk: n => `Redrawn ${n} messages`,
+        capRegenHint: 'Press Rebuild status to redraw missed ones',
+        scopeLabel: 'Floor range (default: current floor)',
+        scopePh: 'empty = current; e.g. 3 or 0-10 or all',
+        deformStat: (n, bad, ok) => `${n} candidates, ${bad} deformed, ${ok} ok`,
+        deformNone: 'No deformation in this range',
+        capDeform: 'Deform check',
+        noAnchor: 'No anchor found',
+        mark: 'Mark',
+        marked: n => `Marked ${n}`,
+        markNone: 'Nothing to mark',
+        wrap: 'Wrap correction',
+        fix: 'Fix',
+        wrapDone: n => `Wrapped ${n}`,
+        fixDone: n => `Fixed ${n}`,
+        corrNone: 'No [correction] blocks',
+        fixing: 'Fixing…',
+        fixFailed: n => `${n} failed`,
+        pendingStat: (ok, all) => `Preview: ${ok}/${all} fixable (nothing written yet)`,
+        useThis: 'Use',
+        applyFix: 'Apply',
+        ctxOrig: 'Include full message as reference',
+        ctxWbSome: 'Include selected world info entries',
+        ctxWbAll: 'Include all world info (no limit)',
+        ctxRefTitle: 'Reference',
+        refOrig: '[Full message for reference]',
+        refWb: '[World info for reference]',
+        dropFix: 'Cancel',
+        fixPrompt: (find, repl, bad, extra) => [
+            'You are a format repairer. Below is a structurally broken status block extracted from a roleplay output.',
+            '',
+            '[The correct format must match this regex]',
+            find,
+            '',
+            '[Replacement template used after repair ($1 $2 ... are capture groups)]',
+            repl || '(none)',
+            '',
+            '[Broken original]',
+            bad,
+            '',
+            'Requirements:',
+            '1. Output only the repaired status block itself, no commentary',
+            '2. Keep existing data; fill missing fields plausibly, leave blank if unsure',
+            '3. No markdown code fences, no ```',
+            '4. If unreadable, output only EMPTY',
+        ].join(String.fromCharCode(10)) + (extra || ''),
+    },
+};
+
+let lang = localStorage.getItem(LANG_KEY) || 'zh';
+const t = key => I18N[lang]?.[key] ?? I18N.zh[key] ?? key;
+
+/* ── config ───────────────────────────────────── */
+function cfgLoad() {
+    try {
+        return Object.assign({ base: '', key: '', model: '' }, JSON.parse(localStorage.getItem(CFG_KEY) || '{}'));
+    } catch {
+        return { base: '', key: '', model: '' };
+    }
+}
+
+function cfgSave(cfg) {
+    try {
+        localStorage.setItem(CFG_KEY, JSON.stringify(cfg));
+    } catch { /* ignore */ }
+}
+
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+/* ── data ─────────────────────────────────────── */
+function getCharacterRegexes() {
+    const ctx = getContext();
+    const chid = ctx.characterId;
+    if (chid === undefined || chid === null || !ctx.characters?.[chid]) return [];
+    const ext = ctx.characters[chid].data?.extensions;
+    if (!ext) return [];
+    if (!Array.isArray(ext.regex_scripts)) ext.regex_scripts = [];
+    return ext.regex_scripts;
+}
+
+function getCurrentWorld() {
+    const ctx = getContext();
+    const chid = ctx.characterId;
+    if (chid !== undefined && chid !== null && ctx.characters?.[chid]) {
+        const w = ctx.characters[chid].data?.extensions?.world;
+        if (w) return w;
+    }
+    if (ctx.chatMetadata?.world_info) return ctx.chatMetadata.world_info;
+    const names = ctx.getWorldInfoNames?.() || [];
+    return names[0] || null;
+}
+
+/* ── panel ────────────────────────────────────── */
+async function openPanel() {
+    const ctx = getContext();
+    const toast = window.toastr;
+
+    const charRegexes = getCharacterRegexes();
+    const wbName = getCurrentWorld();
+    const wbNames = ctx.getWorldInfoNames?.() || [];
+
+    let wbEntries = [];
+    if (wbName) {
+        try {
+            const data = await ctx.loadWorldInfo(wbName);
+            const entries = data?.entries || {};
+            wbEntries = Object.values(entries).sort((a, b) => (a.uid ?? 0) - (b.uid ?? 0));
+        } catch (e) {
+            console.error('[qrpick] loadWorldInfo failed', e);
+        }
+    }
+
+    const groups = [
+        { id: 'cregex', label: t('cardRegex'), items: charRegexes, on: r => !r.disabled, set: (r, v) => { r.disabled = !v; }, kind: 'regex' },
+        { id: 'wb', label: `${t('worldbook')} (${wbName || t('notFound')})`, items: wbEntries, on: e => !e.disable, set: (e, v) => { e.disable = !v; }, kind: 'wb' },
+    ];
+
+    const sel = {};
+    for (const g of groups) sel[g.id] = g.items.findIndex(i => g.on(i));
+
+    const cfg = cfgLoad();
+
+    let html = '<div class="qrpick-header">';
+    html += `<span class="qrpick-title">${esc(t('title'))}</span>`;
+    html += `<span class="qrpick-sub">${esc(t('subtitle'))}</span>`;
+    html += `<span class="qrpick-spacer"></span>`;
+    html += `<span class="qrpick-gear" id="qrpick-gear" title="${esc(t('settings'))}">⚙</span>`;
+    html += '</div>';
+
+    html += '<div class="qrpick-cols">';
+    html += '<div class="qrpick-left">';
+    if (wbNames.length > 1) {
+        html += '<select id="qrpick-wbsel">';
+        wbNames.forEach(n => { html += `<option${n === wbName ? ' selected' : ''}>${esc(n)}</option>`; });
+        html += '</select>';
+    }
+    html += '<div class="qrpick-list">';
+    /* 正則（靜態） */
+    {
+        const g = groups[0];
+        html += `<div class="qrpick-sec">${esc(g.label)} (${g.items.length})</div>`;
+        if (!g.items.length) html += `<div style="opacity:.5">${esc(t('empty'))}</div>`;
+        g.items.forEach((it, i) => {
+            const on = sel[g.id] === i;
+            const label = it.scriptName || it.id || `#${i}`;
+            html += `<div class="qrpick-item ${on ? 'on-regex' : ''}" data-g="${g.id}" data-i="${i}">${on ? '●' : '○'} ${esc(label)}</div>`;
+        });
+    }
+    /* 世界書（可搜尋 + 可隱藏 TavernDB-） */
+    {
+        const g = groups[1];
+        html += `<div class="qrpick-sec">${esc(g.label)} <span class="qrpick-wbcount" id="qrpick-wbcount"></span></div>`;
+        html += '<div class="qrpick-wbtools">';
+        html += `<input id="qrpick-wbsearch" placeholder="${esc(t('search'))}">`;
+        html += `<button id="qrpick-wbtoggle" title="${esc(t('hideDb'))}">DB</button>`;
+        html += `<button id="qrpick-memhide" title="${esc(t('memHide'))}">👁</button>`;
+        html += '</div>';
+        html += '<div id="qrpick-wblist"></div>';
+    }
+    html += '</div></div>';
+
+    html += '<div class="qrpick-right">';
+    html += `<div class="qrpick-preview" id="qrpick-preview">${esc(t('previewHint'))}</div>`;
+    html += '<div class="qrpick-row"><button id="qrpick-regen">' + esc(t('regen')) + '</button><span class="qrpick-status" id="qrpick-status"></span></div>';
+    html += '<div class="qrpick-cap">';
+    html += `<div class="qrpick-cap-head"><span>${esc(t('capTitle'))}</span><span class="qrpick-cap-btns"><button id="qrpick-caprun">${esc(t('capRun'))}</button><button id="qrpick-regenstatus">${esc(t('regenSb'))}</button><button id="qrpick-mark">${esc(t('mark'))}</button><button id="qrpick-fix">${esc(t('fix'))}</button></span></div>`;
+    html += '<div class="qrpick-capout" id="qrpick-capout"></div>';
+    html += '</div>';
+    html += '</div></div>';
+
+    /* 設定抽屜（預設隱藏）：API + 語言 */
+    html += '<div class="qrpick-settings" id="qrpick-settings" style="display:none">';
+    html += `<div class="qrpick-settings-head"><span>${esc(t('settings'))}</span><span class="qrpick-settings-close" id="qrpick-settings-close">✕</span></div>`;
+    html += `<div class="qrpick-set-title">${esc(t('apiSection'))}</div>`;
+    html += `<input id="qrpick-base" placeholder="${esc(t('baseUrl'))}" value="${esc(cfg.base)}">`;
+    html += `<input id="qrpick-model" placeholder="${esc(t('model'))}" value="${esc(cfg.model)}">`;
+    html += `<input id="qrpick-key" type="password" placeholder="${esc(t('apiKey'))}" value="${esc(cfg.key)}">`;
+    html += `<div class="qrpick-row"><button id="qrpick-test">${esc(t('test'))}</button></div>`;
+    html += `<div class="qrpick-set-title" style="margin-top:10px">${esc(t('scopeLabel'))}</div>`;
+    html += `<input id="qrpick-scope" placeholder="${esc(t('scopePh'))}" value="${esc(localStorage.getItem('qrpick_scope') || '')}">`;
+    html += `<div class="qrpick-set-title" style="margin-top:10px">${esc(t('memLabel'))}</div>`;
+    html += `<input id="qrpick-mem" placeholder="${esc(t('memPh'))}" value="${esc(localStorage.getItem('qrpick_mem_name') || '')}">`;
+    html += `<div class="qrpick-set-title" style="margin-top:10px">${esc(t('ctxRefTitle'))}</div>`;
+    html += `<label class="qrpick-check"><input type="checkbox" id="qrpick-ctx-orig"${localStorage.getItem('qrpick_ctx_orig') === '1' ? ' checked' : ''}> ${esc(t('ctxOrig'))}</label>`;
+    html += `<label class="qrpick-check"><input type="checkbox" id="qrpick-ctx-wbsome"${localStorage.getItem('qrpick_ctx_wbsome') === '1' ? ' checked' : ''}> ${esc(t('ctxWbSome'))}</label>`;
+    html += `<label class="qrpick-check"><input type="checkbox" id="qrpick-ctx-wball"${localStorage.getItem('qrpick_ctx_wball') === '1' ? ' checked' : ''}> ${esc(t('ctxWbAll'))}</label>`;
+    html += `<div class="qrpick-set-title" style="margin-top:10px">${esc(t('language'))}</div>`;
+    html += '<div class="qrpick-lang">';
+    html += `<button class="qrpick-langbtn ${lang === 'zh' ? 'active' : ''}" data-lang="zh">繁體</button>`;
+    html += `<button class="qrpick-langbtn ${lang === 'zhcn' ? 'active' : ''}" data-lang="zhcn">简体</button>`;
+    html += `<button class="qrpick-langbtn ${lang === 'en' ? 'active' : ''}" data-lang="en">English</button>`;
+    html += '</div></div>';
+
+    html += `<div class="qrpick-footer"><button id="qrpick-apply">${esc(t('apply'))}</button><button id="qrpick-cancel">${esc(t('close'))}</button></div>`;
+
+    const dlg = document.createElement('dialog');
+    dlg.id = 'qrpick-dialog';
+    const panel = document.createElement('div');
+    panel.className = 'qrpick-panel';
+    panel.innerHTML = html;
+    dlg.appendChild(panel);
+    document.body.appendChild(dlg);
+    dlg.showModal();
+
+    const $ = id => panel.querySelector('#' + id);
+    const previewEl = $('qrpick-preview');
+    const statusEl = $('qrpick-status');
+    const settingsEl = $('qrpick-settings');
+
+    $('qrpick-gear').addEventListener('click', () => {
+        const open = settingsEl.style.display !== 'none';
+        settingsEl.style.display = open ? 'none' : 'flex';
+        $('qrpick-gear').classList.toggle('active', !open);
+    });
+
+    $('qrpick-settings-close')?.addEventListener('click', () => {
+        settingsEl.style.display = 'none';
+        $('qrpick-gear').classList.remove('active');
+    });
+
+    panel.querySelectorAll('.qrpick-langbtn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            lang = btn.dataset.lang;
+            localStorage.setItem(LANG_KEY, lang);
+            dlg.remove();
+            openPanel();
+        });
+    });
+
+    /* ── 世界書搜尋 / 隱藏 TavernDB- ── */
+    let wbQuery = '';
+    let hideDb = false;
+    const wbListEl = $('qrpick-wblist');
+    const wbCountEl = $('qrpick-wbcount');
+    const wbSearchEl = $('qrpick-wbsearch');
+    const wbToggleEl = $('qrpick-wbtoggle');
+
+    let hideMem = false;
+    const wbPicked = new Set();
+
+    const isDbEntry = e => {
+        const name = String(e.comment || e.key?.[0] || '');
+        return /^tavern\s*db/i.test(name) || /^taverndb/i.test(name);
+    };
+
+    const memName = () => (localStorage.getItem('qrpick_mem_name') || '').trim().toLowerCase();
+
+    const isMemEntry = e => {
+        const q = memName();
+        if (!q) return false;
+        const name = String(e.comment || e.key?.[0] || '').toLowerCase();
+        return name.includes(q);
+    };
+
+    const renderWb = () => {
+        if (!wbListEl) return;
+        const g = groups[1];
+        const q = wbQuery.trim().toLowerCase();
+        const shown = [];
+        g.items.forEach((it, i) => {
+            const name = String(it.comment || it.key?.[0] || `#${it.uid}`);
+            if (hideDb && isDbEntry(it)) return;
+            if (hideMem && isMemEntry(it)) return;
+            if (q && !name.toLowerCase().includes(q) && !String(it.content || '').toLowerCase().includes(q)) return;
+            shown.push({ it, i, name });
+        });
+        if (wbCountEl) wbCountEl.textContent = `(${shown.length}/${g.items.length})`;
+        if (!shown.length) {
+            wbListEl.innerHTML = `<div style="opacity:.5">${esc(t('empty'))}</div>`;
+            return;
+        }
+        wbListEl.innerHTML = shown.map(({ it, i, name }) => {
+            const on = sel.wb === i;
+            const star = isMemEntry(it) ? '<span class="qrpick-star">★</span> ' : '';
+            const picked = wbPicked.has(i) ? ' checked' : '';
+            return `<div class="qrpick-item ${on ? 'on-wb' : ''}" data-g="wb" data-i="${i}">`
+                + `<input type="checkbox" class="qrpick-wbck" data-i="${i}"${picked} title="${esc(t('ctxWbSome'))}"> `
+                + `${on ? '●' : '○'} ${star}${esc(name)}</div>`;
+        }).join('');
+    };
+
+    if (wbSearchEl) {
+        wbSearchEl.addEventListener('input', () => { wbQuery = wbSearchEl.value; renderWb(); });
+        wbSearchEl.addEventListener('keydown', e => e.stopPropagation());
+    }
+    if (wbToggleEl) {
+        wbToggleEl.addEventListener('click', () => {
+            hideDb = !hideDb;
+            wbToggleEl.classList.toggle('active', hideDb);
+            renderWb();
+        });
+    }
+
+    const memHideEl = $('qrpick-memhide');
+    if (memHideEl) {
+        memHideEl.addEventListener('click', () => {
+            if (!memName()) {
+                window.toastr?.warning?.(t('memPh'));
+                settingsEl.style.display = 'flex';
+                $('qrpick-gear').classList.add('active');
+                $('qrpick-mem')?.focus();
+                return;
+            }
+            hideMem = !hideMem;
+            memHideEl.classList.toggle('active', hideMem);
+            renderWb();
+        });
+        memHideEl.addEventListener('dblclick', () => {
+            if (!memName()) return;
+            const idx = groups[1].items.findIndex(it => isMemEntry(it));
+            if (idx >= 0) {
+                sel.wb = idx;
+                renderWb();
+                show('wb', idx);
+            }
+        });
+    }
+    renderWb();
+
+    const ctxOrigEl = $('qrpick-ctx-orig');
+    const ctxWbSomeEl = $('qrpick-ctx-wbsome');
+    const ctxWbAllEl = $('qrpick-ctx-wball');
+    if (ctxOrigEl) ctxOrigEl.addEventListener('change', () => localStorage.setItem('qrpick_ctx_orig', ctxOrigEl.checked ? '1' : ''));
+    if (ctxWbSomeEl) ctxWbSomeEl.addEventListener('change', () => {
+        localStorage.setItem('qrpick_ctx_wbsome', ctxWbSomeEl.checked ? '1' : '');
+        if (ctxWbSomeEl.checked && ctxWbAllEl) { ctxWbAllEl.checked = false; localStorage.setItem('qrpick_ctx_wball', ''); }
+    });
+    if (ctxWbAllEl) ctxWbAllEl.addEventListener('change', () => {
+        localStorage.setItem('qrpick_ctx_wball', ctxWbAllEl.checked ? '1' : '');
+        if (ctxWbAllEl.checked && ctxWbSomeEl) { ctxWbSomeEl.checked = false; localStorage.setItem('qrpick_ctx_wbsome', ''); }
+    });
+
+    const scopeInput = $('qrpick-scope');
+    if (scopeInput) {
+        scopeInput.addEventListener('input', () => {
+            localStorage.setItem('qrpick_scope', scopeInput.value.trim());
+        });
+        scopeInput.addEventListener('keydown', e => e.stopPropagation());
+    }
+
+    const memInput = $('qrpick-mem');
+    if (memInput) {
+        memInput.addEventListener('input', () => {
+            localStorage.setItem('qrpick_mem_name', memInput.value);
+            renderWb();
+        });
+        memInput.addEventListener('keydown', e => e.stopPropagation());
+    }
+
+    const show = (gid, idx) => {
+        const g = groups.find(x => x.id === gid);
+        const it = g?.items[idx];
+        if (!it || !previewEl) { if (previewEl) previewEl.textContent = ''; return; }
+        if (g.kind === 'regex') {
+            previewEl.textContent = `【${t('regex')}】${it.scriptName || it.id}\n\n${it.findRegex || ''}`;
+        } else {
+            previewEl.textContent = `【${t('wb')}】${it.comment || it.key?.[0] || '#' + it.uid}\n\n${it.content || ''}`;
+        }
+    };
+
+    /* ── Capture 測試 ── */
+    const parseRegex = raw => {
+        const txt = String(raw || '').trim();
+        const m = txt.match(/^\/(.*)\/([a-z]*)$/s);
+        if (m) return { pattern: m[1], flags: m[2] };
+        return { pattern: txt, flags: '' };
+    };
+
+    const scanAll = () => {
+        const it = sel.cregex >= 0 ? groups[0].items[sel.cregex] : null;
+        if (!it) return { err: t('capEmpty') };
+        const { pattern, flags } = parseRegex(it.findRegex);
+        if (!pattern) return { err: t('capEmpty') };
+        let re;
+        try {
+            re = new RegExp(pattern, flags.replace('g', '') + 'g');
+        } catch (e) {
+            return { err: 'Regex error: ' + e.message };
+        }
+        const c = getContext();
+        const chat = c.chat || [];
+        const rows = [];
+        const scope = (localStorage.getItem('qrpick_scope') || '').trim().toLowerCase();
+        let idxs = [];
+        if (!scope) {
+            idxs = chat.length ? [chat.length - 1] : [];
+        } else if (scope === 'all') {
+            idxs = chat.map((_, i) => i);
+        } else if (/^-?\d+$/.test(scope)) {
+            let n = Number(scope);
+            if (n < 0) n = chat.length + n;
+            if (n >= 0 && n < chat.length) idxs = [n];
+        } else if (/^-?\d+\s*-\s*-?\d+$/.test(scope)) {
+            const [a, b] = scope.split('-').map(x => Number(x.trim()));
+            const from = a < 0 ? chat.length + a : a;
+            const to = b < 0 ? chat.length + b : b;
+            for (let i = Math.max(0, from); i <= Math.min(chat.length - 1, to); i++) idxs.push(i);
+        }
+        if (!idxs.length) idxs = chat.length ? [chat.length - 1] : [];
+        idxs.forEach(i => {
+            const m = chat[i];
+            if (!m || !m.mes) return;
+            const hits = [...m.mes.matchAll(re)];
+            rows.push({
+                i,
+                isUser: !!m.is_user,
+                isSystem: !!m.is_system,
+                n: hits.length,
+                groups: hits[0] ? hits[0].length - 1 : 0,
+                snippet: m.mes.replace(/\s+/g, ' ').slice(0, 64),
+            });
+        });
+        return { rows, regex: it };
+    };
+
+    /* ── 通用變形偵測：不依賴 <> 標籤 ──
+       策略：
+       1) 從「正確正則」抽出字面量錨點（開頭/結尾），框出候選區塊
+       2) 用嚴格正則驗證
+       3) 對候選做「結構指紋」比對（以正常樣本為模板）：
+          分隔符數、欄位名集合、行數
+    ── */
+    const literalAnchors = pattern => {
+        const lits = (String(pattern).match(/[^\\.^$*+?()[\]{}|]+/g) || [])
+            .map(x => x.trim())
+            .filter(x => x.length >= 2);
+        if (!lits.length) return null;
+        const first = lits[0];
+        const last = lits[lits.length - 1];
+        return { first, last, only: lits.length === 1 || first === last };
+    };
+
+    const extractFields = txt => {
+        const set = new Set();
+        const re = /([\u4e00-\u9fa5A-Za-z_]{1,10})\s*[:：]/g;
+        let m;
+        while ((m = re.exec(txt))) set.add(m[1]);
+        return set;
+    };
+
+    const fingerprint = txt => ({
+        pipes: (txt.match(/[|｜]/g) || []).length,
+        lines: txt.split(/\n+/).filter(x => x.trim()).length,
+        fields: extractFields(txt),
+    });
+
+    const compareFP = (a, b) => {
+        const issues = [];
+        if (a.pipes !== b.pipes) issues.push(`分隔符 ${b.pipes}≠${a.pipes}`);
+        if (Math.abs(a.lines - b.lines) > 1) issues.push(`行數 ${b.lines}≠${a.lines}`);
+        const missing = [...a.fields].filter(k => !b.fields.has(k));
+        if (missing.length) issues.push('缺欄位: ' + missing.join('/'));
+        return issues;
+    };
+
+    /* ── 共用：依範圍取樓層索引 ── */
+    const scopedIdxs = () => {
+        const chat = (getContext().chat) || [];
+        const scope = (localStorage.getItem('qrpick_scope') || '').trim().toLowerCase();
+        let idxs = [];
+        if (!scope) idxs = chat.length ? [chat.length - 1] : [];
+        else if (scope === 'all') idxs = chat.map((_, i) => i);
+        else if (/^-?\d+$/.test(scope)) {
+            let n = Number(scope);
+            if (n < 0) n = chat.length + n;
+            if (n >= 0 && n < chat.length) idxs = [n];
+        } else if (/^-?\d+\s*-\s*-?\d+$/.test(scope)) {
+            const [a, b] = scope.split('-').map(x => Number(x.trim()));
+            const from = a < 0 ? chat.length + a : a;
+            const to = b < 0 ? chat.length + b : b;
+            for (let i = Math.max(0, from); i <= Math.min(chat.length - 1, to); i++) idxs.push(i);
+        }
+        if (!idxs.length) idxs = chat.length ? [chat.length - 1] : [];
+        return idxs;
+    };
+
+    /* ── 在聊天 DOM 上把變形段落框起來（只改顯示，不動存檔）── */
+    const clearMarks = () => {
+        document.querySelectorAll('mark.qrpick-mark').forEach(mk => {
+            const parent = mk.parentNode;
+            if (!parent) return;
+            while (mk.firstChild) parent.insertBefore(mk.firstChild, mk);
+            parent.removeChild(mk);
+            parent.normalize?.();
+        });
+    };
+
+    const markInElement = (root, needle) => {
+        if (!needle) return 0;
+        let count = 0;
+        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+        const targets = [];
+        let node;
+        while ((node = walker.nextNode())) {
+            if (node.nodeValue && node.nodeValue.includes(needle)) targets.push(node);
+        }
+        targets.forEach(tn => {
+            const parts = tn.nodeValue.split(needle);
+            if (parts.length < 2) return;
+            const frag = document.createDocumentFragment();
+            parts.forEach((part, i) => {
+                if (i > 0) {
+                    const mk = document.createElement('mark');
+                    mk.className = 'qrpick-mark';
+                    mk.textContent = needle;
+                    frag.appendChild(mk);
+                    count++;
+                }
+                if (part) frag.appendChild(document.createTextNode(part));
+            });
+            tn.parentNode.replaceChild(frag, tn);
+        });
+        return count;
+    };
+
+    let lastBad = [];
+
+    const markDeformed = () => {
+        clearMarks();
+        if (!lastBad.length) { window.toastr?.info?.(t('markNone')); return; }
+        let total = 0;
+        lastBad.forEach(({ i, seg }) => {
+            const el = document.querySelector(`.mes[mesid="${i}"] .mes_text`);
+            if (!el || !seg) return;
+            total += markInElement(el, seg);
+        });
+        window.toastr?.[total ? 'success' : 'info']?.(total ? t('marked')(total) : t('markNone'));
+    };
+
+    /* ── 第三層：[correction] 包裝 + AI 修復 ── */
+    const CORR_RE = /\[correction\]([\s\S]*?)\[\/correction\]/g;
+
+
+    let pending = [];
+
+    const buildExtra = (msgIdx) => {
+        const wantOrig = localStorage.getItem('qrpick_ctx_orig') === '1';
+        const wantSome = localStorage.getItem('qrpick_ctx_wbsome') === '1';
+        const wantAll = localStorage.getItem('qrpick_ctx_wball') === '1';
+        if (!wantOrig && !wantSome && !wantAll) return '';
+
+        const NL = String.fromCharCode(10);
+        let out = '';
+
+        if (wantOrig) {
+            const m = (getContext().chat || [])[msgIdx];
+            const full = String(m?.mes || '');
+            if (full) out += NL + NL + t('refOrig') + NL + full;
+        }
+
+        const dumpEntry = e => '■ ' + (e.comment || e.key?.[0] || ('#' + e.uid)) + NL + String(e.content || '');
+
+        if (wantAll && wbEntries.length) {
+            out += NL + NL + t('refWb') + NL + wbEntries.map(dumpEntry).join(NL + NL);
+        } else if (wantSome && wbPicked.size) {
+            const picked = [...wbPicked].sort((a, b) => a - b).map(i => wbEntries[i]).filter(Boolean);
+            if (picked.length) out += NL + NL + t('refWb') + NL + picked.map(dumpEntry).join(NL + NL);
+        }
+
+        return out;
+    };
+
+    const fixCorrection = async () => {
+        if (!lastBad.length) { window.toastr?.info?.(t('markNone')); return; }
+        const it = sel.cregex >= 0 ? groups[0].items[sel.cregex] : null;
+        if (!it) { window.toastr?.warning?.(t('capEmpty')); return; }
+
+        const cfg = readCfg();
+        if (!cfg.base || !cfg.model) {
+            window.toastr?.warning?.(t('needCfg'));
+            settingsEl.style.display = 'flex';
+            $('qrpick-gear').classList.add('active');
+            return;
+        }
+
+        pending = [];
+        const out = $('qrpick-capout');
+
+        for (const { i, seg } of lastBad) {
+            if (!seg || pending.some(x => x.i === i && x.seg === seg)) continue;
+            say(t('fixing') + ` #${i}`);
+            let good = '';
+            try {
+                const extra = buildExtra(i);
+                good = String(await callApi([{ role: 'user', content: t('fixPrompt')(it.findRegex, it.replaceString || '', seg, extra) }])).trim();
+            } catch (e) {
+                pending.push({ i, seg, good: '', err: e.message });
+                continue;
+            }
+            if (!good) { pending.push({ i, seg, good: '', err: t('noResp') }); continue; }
+            if (good === 'EMPTY') { pending.push({ i, seg, good: '', err: 'EMPTY' }); continue; }
+            pending.push({ i, seg, good, err: '' });
+        }
+        say('');
+        renderPending();
+    };
+
+    const renderPending = () => {
+        const out = $('qrpick-capout');
+        if (!out) return;
+        if (!pending.length) { out.innerHTML = `<span class="qrpick-dim">${esc(t('markNone'))}</span>`; return; }
+
+        const okCount = pending.filter(x => x.good).length;
+        let html = `<div class="qrpick-capstat">${esc(t('pendingStat')(okCount, pending.length))}</div>`;
+        html += '<div class="qrpick-caplist" style="max-height:240px">';
+        pending.forEach((x, k) => {
+            if (x.good) {
+                html += `<div class="qrpick-diff" data-k="${k}">`
+                    + `<div class="qrpick-capidx">#${x.i}</div>`
+                    + `<div class="qrpick-diff-old">${esc(x.seg.slice(0, 220))}</div>`
+                    + `<div class="qrpick-diff-arrow">↓</div>`
+                    + `<div class="qrpick-diff-new">${esc(x.good.slice(0, 220))}</div>`
+                    + `<label class="qrpick-diff-pick"><input type="checkbox" class="qrpick-pick" data-k="${k}" checked> ${esc(t('useThis'))}</label>`
+                    + '</div>';
+            } else {
+                html += `<div class="qrpick-caprow bad"><span class="qrpick-capidx">#${x.i}</span><span class="qrpick-capwhy">${esc(x.err || 'fail')}</span><span class="qrpick-capsnip">${esc(x.seg.slice(0, 80))}</span></div>`;
+            }
+        });
+        html += '</div>';
+        html += `<div class="qrpick-row"><button id="qrpick-applyfix">${esc(t('applyFix'))}</button><button id="qrpick-dropfix">${esc(t('dropFix'))}</button></div>`;
+        out.innerHTML = html;
+    };
+
+    const applyFix = async () => {
+        const out = $('qrpick-capout');
+        const picked = new Set([...out.querySelectorAll('.qrpick-pick:checked')].map(el => Number(el.dataset.k)));
+        const c = getContext();
+        const chat = c.chat || [];
+        const byMsg = new Map();
+        pending.forEach((x, k) => {
+            if (!x.good || !picked.has(k)) return;
+            if (!byMsg.has(x.i)) byMsg.set(x.i, []);
+            byMsg.get(x.i).push(x);
+        });
+
+        let fixed = 0;
+        for (const [i, items] of byMsg) {
+            const m = chat[i];
+            if (!m || !m.mes) continue;
+            let txt = m.mes;
+            for (const it2 of items) {
+                if (!txt.includes(it2.seg)) continue;
+                txt = txt.replace(it2.seg, it2.good);
+                fixed++;
+            }
+            if (txt !== m.mes) {
+                m.mes = txt;
+                try { c.updateMessageBlock(i, m); } catch (e) { /* ignore */ }
+            }
+        }
+        await c.saveChat?.();
+        pending = [];
+        window.toastr?.[fixed ? 'success' : 'info']?.(fixed ? t('fixDone')(fixed) : t('markNone'));
+        runCapture();
+    };
+
+    const runCapture = () => {
+        const out = $('qrpick-capout');
+        if (!out) return;
+        const it = sel.cregex >= 0 ? groups[0].items[sel.cregex] : null;
+        if (!it) { out.innerHTML = `<span class="qrpick-bad">${esc(t('capEmpty'))}</span>`; return; }
+
+        const { pattern, flags } = parseRegex(it.findRegex);
+        if (!pattern) { out.innerHTML = `<span class="qrpick-bad">${esc(t('capEmpty'))}</span>`; return; }
+
+        let strict;
+        try {
+            strict = new RegExp(pattern, flags.replace('g', '') + 'g');
+        } catch (e) {
+            out.innerHTML = `<span class="qrpick-bad">Regex error: ${esc(e.message)}</span>`;
+            return;
+        }
+
+        /* 建立寬鬆候選抓取器 */
+        const anchors = literalAnchors(pattern);
+        let looseRe = null;
+        let mode = '';
+        if (anchors && !anchors.only) {
+            const escA = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            looseRe = new RegExp(escA(anchors.first) + '[\\s\\S]*?' + escA(anchors.last), 'g');
+            mode = 'anchor';
+        } else if (anchors && anchors.only) {
+            const escA = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            looseRe = new RegExp(escA(anchors.first) + '[\\s\\S]{0,2000}', 'g');
+            mode = 'anchor-single';
+        } else {
+            const tagMatch = String(it.findRegex || pattern).match(/<\s*([A-Za-z][\w:-]*)/);
+            if (tagMatch) {
+                looseRe = new RegExp('<' + tagMatch[1] + '[^>]*>[\\s\\S]*?<\\/' + tagMatch[1] + '>', 'g');
+                mode = 'tag';
+            }
+        }
+
+        const c = getContext();
+        const chat = c.chat || [];
+        const scope = (localStorage.getItem('qrpick_scope') || '').trim().toLowerCase();
+        let idxs = [];
+        if (!scope) idxs = chat.length ? [chat.length - 1] : [];
+        else if (scope === 'all') idxs = chat.map((_, i) => i);
+        else if (/^-?\d+$/.test(scope)) {
+            let n = Number(scope);
+            if (n < 0) n = chat.length + n;
+            if (n >= 0 && n < chat.length) idxs = [n];
+        } else if (/^-?\d+\s*-\s*-?\d+$/.test(scope)) {
+            const [a, b] = scope.split('-').map(x => Number(x.trim()));
+            const from = a < 0 ? chat.length + a : a;
+            const to = b < 0 ? chat.length + b : b;
+            for (let i = Math.max(0, from); i <= Math.min(chat.length - 1, to); i++) idxs.push(i);
+        }
+        if (!idxs.length) idxs = chat.length ? [chat.length - 1] : [];
+
+        const good = [];
+        const bad = [];
+        let cand = 0;
+
+        idxs.forEach(i => {
+            const m = chat[i];
+            if (!m || !m.mes) return;
+            const text = m.mes;
+
+            if (looseRe) {
+                [...text.matchAll(looseRe)].forEach(x => {
+                    const seg = x[0];
+                    cand++;
+                    let ok = false;
+                    try { ok = new RegExp('^(?:' + pattern + ')$', flags.replace('g', '')).test(seg); } catch { ok = false; }
+                    (ok ? good : bad).push({ i, seg });
+                });
+            } else {
+                const hits = [...text.matchAll(strict)];
+                if (hits.length) hits.forEach(h => { cand++; good.push({ i, seg: h[0] }); });
+                else bad.push({ i, seg: '', note: t('noAnchor') });
+            }
+        });
+
+        /* 用正常樣本當模板，對變形候選做結構比對 */
+        const tpl = good.length ? fingerprint(good[0].seg) : null;
+
+        let html = '';
+        html += `<div class="qrpick-capstat">`
+            + `${esc(t('deformStat')(cand, bad.length, good.length))}`
+            + `<span class="qrpick-mode">${mode || 'strict'}</span></div>`;
+
+        if (bad.length) {
+            html += `<div class="qrpick-caplist">`;
+            bad.slice(0, 20).forEach(({ i, seg, note }) => {
+                let issues = [];
+                if (tpl && seg) issues = compareFP(tpl, fingerprint(seg));
+                const why = note || issues.join('、') || '不符';
+                html += `<div class="qrpick-caprow bad">`
+                    + `<span class="qrpick-capidx">#${i}</span>`
+                    + `<span class="qrpick-capwhy">${esc(why)}</span>`
+                    + `<span class="qrpick-capsnip">${esc(seg.slice(0, 100))}</span></div>`;
+            });
+            html += '</div>';
+            if (bad.length > 20) html += `<div class="qrpick-dim">… +${bad.length - 20}</div>`;
+        } else if (good.length) {
+            html += `<div class="qrpick-ok">✓ ${esc(t('deformNone'))}</div>`;
+        } else {
+            html += `<div class="qrpick-dim">${esc(t('capNoMatch'))}</div>`;
+        }
+
+        lastBad = bad;
+
+        if (good.length) {
+            const g0 = good[0];
+            html += `<div class="qrpick-capsample"><div class="qrpick-caphit">#${g0.i} ${esc(t('capSample'))}</div>`
+                + `<pre class="qrpick-capm0">${esc(g0.seg.slice(0, 400))}</pre></div>`;
+        }
+
+        out.innerHTML = html;
+    };
+
+
+    const regenStatus = async () => {
+        const c = getContext();
+        let n = 0;
+        (c.chat || []).forEach((m, i) => {
+            if (!m || !m.mes) return;
+            try { c.updateMessageBlock(i, m); n++; } catch (e) { /* ignore */ }
+        });
+        window.toastr?.success?.(t('regenSbOk')(n));
+    };
+
+    $('qrpick-caprun')?.addEventListener('click', runCapture);
+    $('qrpick-regenstatus')?.addEventListener('click', regenStatus);
+    $('qrpick-mark')?.addEventListener('click', markDeformed);
+    $('qrpick-fix')?.addEventListener('click', fixCorrection);
+    $('qrpick-capout')?.addEventListener('click', ev => {
+        const t2 = ev.target;
+        if (t2 && t2.id === 'qrpick-applyfix') applyFix();
+        if (t2 && t2.id === 'qrpick-dropfix') { pending = []; runCapture(); }
+    });
+
+    panel.querySelector('.qrpick-list').addEventListener('click', ev => {
+        const ck = ev.target.closest('.qrpick-wbck');
+        if (ck) {
+            ev.stopPropagation();
+            const i = Number(ck.dataset.i);
+            if (ck.checked) wbPicked.add(i); else wbPicked.delete(i);
+            return;
+        }
+        const el = ev.target.closest('.qrpick-item');
+        if (!el) return;
+        const gid = el.dataset.g;
+        const idx = Number(el.dataset.i);
+        const g = groups.find(x => x.id === gid);
+        sel[gid] = sel[gid] === idx ? -1 : idx;
+        if (gid === 'wb') {
+            renderWb();
+        } else {
+            panel.querySelectorAll(`.qrpick-item[data-g="${gid}"]`).forEach(node => {
+                const i = Number(node.dataset.i);
+                const on = sel[gid] === i;
+                node.classList.toggle('on-regex', on);
+                const label = g.items[i].scriptName || g.items[i].id;
+                node.textContent = `${on ? '●' : '○'} ${label}`;
+            });
+        }
+        if (sel[gid] >= 0) show(gid, sel[gid]);
+        if (gid === 'cregex') runCapture();
+    });
+
+    if (groups[0].items.length) show('cregex', sel.cregex);
+    else if (groups[1].items.length) show('wb', sel.wb);
+
+    const readCfg = () => ({
+        base: ($('qrpick-base').value || '').trim().replace(/\/+$/, ''),
+        model: ($('qrpick-model').value || '').trim(),
+        key: ($('qrpick-key').value || '').trim(),
+    });
+    const say = msg => { if (statusEl) statusEl.textContent = msg; };
+
+    const callApi = async messages => {
+        const c = readCfg();
+        if (!c.base || !c.model) throw new Error(t('needCfg'));
+        const res = await fetch(c.base + '/chat/completions', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', ...(c.key ? { Authorization: 'Bearer ' + c.key } : {}) },
+            body: JSON.stringify({ model: c.model, messages, stream: false }),
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status} ${(await res.text()).slice(0, 200)}`);
+        const j = await res.json();
+        const txt = j?.choices?.[0]?.message?.content;
+        if (!txt) throw new Error(t('noResp'));
+        return txt;
+    };
+
+    $('qrpick-test').addEventListener('click', async () => {
+        cfgSave(readCfg());
+        say(t('testing'));
+        try {
+            const r = await callApi([{ role: 'user', content: 'ping' }]);
+            say(t('ok') + r.slice(0, 40));
+            toast?.success?.(t('connOk'));
+        } catch (e) {
+            say(t('fail') + e.message);
+            toast?.error?.(t('connFail') + e.message);
+        }
+    });
+
+    $('qrpick-regen').addEventListener('click', async () => {
+        cfgSave(readCfg());
+        say(t('generating'));
+        try {
+            const c = getContext();
+            const msgs = c.chat || [];
+            const hist = msgs
+                .filter(m => m && m.mes && !m.is_system)
+                .map(m => ({ role: m.is_user ? 'user' : 'assistant', content: m.mes }));
+            while (hist.length && hist[hist.length - 1].role === 'assistant') hist.pop();
+            if (!hist.length) throw new Error(t('noContent'));
+            const text = await callApi(hist);
+
+            const lastAi = [...msgs].reverse().find(m => m && !m.is_user && !m.is_system);
+            if (lastAi) {
+                lastAi.mes = text;
+                const el = document.querySelector(`.mes[mesid="${msgs.indexOf(lastAi)}"] .mes_text`);
+                if (el) el.textContent = text;
+                await c.saveChat?.();
+            } else {
+                await c.executeSlashCommandsWithOptions('/sys ' + text);
+            }
+            say(t('wroteBack'));
+            toast?.success?.(t('regenOk'));
+        } catch (e) {
+            say(t('fail') + e.message);
+            toast?.error?.(t('regenFail') + e.message);
+        }
+    });
+
+    const close = async apply => {
+        try { dlg.close(); } catch { /* ignore */ }
+        dlg.remove();
+        if (!apply) return;
+
+        cfgSave(readCfg());
+
+        let changedR = 0, changedW = 0;
+        for (const g of groups) {
+            g.items.forEach((it, i) => {
+                const want = sel[g.id] === i;
+                if (g.on(it) !== want) {
+                    g.set(it, want);
+                    if (g.kind === 'regex') changedR++; else changedW++;
+                }
+            });
+        }
+
+        if (changedR) saveSettingsDebounced();
+        if (changedW && wbName) {
+            const ctx2 = getContext();
+            const data = await ctx2.loadWorldInfo(wbName);
+            data.entries = Object.fromEntries(wbEntries.map(e => [e.uid, e]));
+            await ctx2.saveWorldInfo(wbName, data);
+        }
+        if (changedR || changedW) toast?.success?.(t('applied')(changedR, changedW));
+    };
+
+    $('qrpick-apply').addEventListener('click', () => close(true));
+    $('qrpick-cancel').addEventListener('click', () => close(false));
+    dlg.addEventListener('click', ev => { if (ev.target === dlg) close(false); });
+    dlg.addEventListener('cancel', ev => { ev.preventDefault(); close(false); });
+}
+
+/* ── button ───────────────────────────────────── */
+function addButton() {
+    if (document.getElementById('qrpick-btn')) return;
+    const btn = document.createElement('div');
+    btn.id = 'qrpick-btn';
+    btn.className = 'mes_button interactable';
+    btn.title = I18N[lang]?.title || '重生狀態欄';
+    btn.textContent = '🔄';
+    btn.addEventListener('click', ev => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        openPanel().catch(e => {
+            console.error('[qrpick] openPanel failed', e);
+            window.toastr?.error?.(t('openFail') + e.message);
+        });
+    });
+
+    const anchor = document.getElementById('rightSendForm') || document.getElementById('leftSendForm') || document.getElementById('send_form');
+    if (anchor) anchor.prepend(btn);
+    else setTimeout(addButton, 800);
+}
+
+jQuery(() => {
+    addButton();
+    console.log('[qrpick] extension loaded');
+});

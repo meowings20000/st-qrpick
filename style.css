@@ -1,0 +1,788 @@
+/* 重生狀態欄 · QR Pick */
+
+/* ── 輸入框旁的觸發按鈕 ─────────────────────────── */
+#qrpick-btn {
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    width: 30px;
+    height: 30px;
+    min-width: 30px;
+    min-height: 30px;
+    margin: 0 2px;
+    background: none;
+    border: none;
+    color: #fff;
+    font-size: 17px;
+    line-height: 1;
+    user-select: none;
+    opacity: 1;
+    z-index: 5;
+    transition: transform .1s, opacity .15s;
+}
+
+#qrpick-btn:hover {
+    opacity: .8;
+    transform: scale(1.15);
+}
+
+#qrpick-btn:active {
+    transform: scale(.92);
+}
+
+/* ── 彈窗容器 ─────────────────────────────────── */
+#qrpick-dialog {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    max-width: none;
+    max-height: none;
+    width: 100vw;
+    height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+}
+
+#qrpick-dialog::backdrop {
+    background: rgba(8, 6, 16, .72);
+    backdrop-filter: blur(3px);
+}
+
+.qrpick-panel {
+    background: linear-gradient(160deg, #201d2c 0%, #17151f 100%);
+    color: #e8e6f0;
+    border: 1px solid rgba(255, 255, 255, .08);
+    padding: 16px 18px;
+    border-radius: 16px;
+    width: min(1000px, 94vw);
+    max-height: 90vh;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 24px 64px rgba(0, 0, 0, .75);
+    font-size: 13px;
+    gap: 12px;
+}
+
+/* ── 標題列 ───────────────────────────────────── */
+.qrpick-header {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid rgba(255, 255, 255, .07);
+}
+
+.qrpick-title {
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: .5px;
+    background: linear-gradient(90deg, #b79cff, #7fd6ff);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+
+.qrpick-sub {
+    font-size: 11px;
+    opacity: .45;
+    letter-spacing: 1px;
+}
+
+/* ── 兩欄 ─────────────────────────────────────── */
+.qrpick-cols {
+    display: flex;
+    gap: 14px;
+    height: min(52vh, 500px);
+    min-height: 0;
+    text-align: left;
+}
+
+.qrpick-left {
+    flex: 0 0 44%;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    gap: 6px;
+}
+
+.qrpick-list {
+    flex: 1;
+    overflow: auto;
+    padding-right: 6px;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, .18) transparent;
+}
+
+.qrpick-list::-webkit-scrollbar {
+    width: 6px;
+}
+
+.qrpick-list::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, .18);
+    border-radius: 3px;
+}
+
+.qrpick-sec {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 1.4px;
+    text-transform: uppercase;
+    opacity: .5;
+    margin: 14px 0 6px;
+    padding-left: 2px;
+}
+
+.qrpick-sec:first-child {
+    margin-top: 0;
+}
+
+/* ── 列表項 ───────────────────────────────────── */
+.qrpick-item {
+    position: relative;
+    padding: 7px 10px 7px 12px;
+    border-radius: 8px;
+    cursor: pointer;
+    margin: 2px 0;
+    opacity: .5;
+    transition: background .14s, opacity .14s;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.qrpick-item:hover {
+    background: rgba(255, 255, 255, .06);
+    opacity: .85;
+}
+
+.qrpick-item.on-regex {
+    background: linear-gradient(90deg, rgba(130, 100, 220, .32), rgba(130, 100, 220, .08));
+    opacity: 1;
+    box-shadow: inset 3px 0 0 #9d7bff;
+}
+
+.qrpick-item.on-wb {
+    background: linear-gradient(90deg, rgba(80, 150, 220, .32), rgba(80, 150, 220, .08));
+    opacity: 1;
+    box-shadow: inset 3px 0 0 #5fb4ff;
+}
+
+/* ── 右欄 ─────────────────────────────────────── */
+.qrpick-right {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+}
+
+.qrpick-preview {
+    flex: 1;
+    overflow: auto;
+    padding: 12px 14px;
+    background: rgba(0, 0, 0, .35);
+    border: 1px solid rgba(255, 255, 255, .06);
+    border-radius: 10px;
+    white-space: pre-wrap;
+    word-break: break-word;
+    font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+    font-size: 12px;
+    line-height: 1.65;
+    color: #cdc9dd;
+    scrollbar-width: thin;
+}
+
+.qrpick-preview::-webkit-scrollbar {
+    width: 6px;
+}
+
+.qrpick-preview::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, .18);
+    border-radius: 3px;
+}
+
+/* ── API 區 ───────────────────────────────────── */
+.qrpick-api {
+    border-top: 1px solid rgba(255, 255, 255, .07);
+    padding-top: 10px;
+    font-size: 12px;
+}
+
+.qrpick-api > div:first-child {
+    font-size: 10px;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+    opacity: .45;
+    margin-bottom: 6px;
+}
+
+.qrpick-panel input,
+.qrpick-panel select {
+    width: 100%;
+    box-sizing: border-box;
+    background: rgba(0, 0, 0, .32) !important;
+    color: #e8e6f0 !important;
+    border: 1px solid rgba(255, 255, 255, .1) !important;
+    border-radius: 7px !important;
+    padding: 6px 9px !important;
+    margin: 3px 0 !important;
+    font-size: 12px !important;
+    outline: none;
+}
+
+.qrpick-panel input:focus,
+.qrpick-panel select:focus {
+    border-color: rgba(157, 123, 255, .65) !important;
+    background: rgba(0, 0, 0, .45) !important;
+}
+
+.qrpick-row {
+    display: flex;
+    gap: 8px;
+    margin-top: 8px;
+    align-items: center;
+}
+
+.qrpick-status {
+    font-size: 11px;
+    opacity: .6;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* ── 按鈕 ─────────────────────────────────────── */
+.qrpick-panel button,
+#qrpick-dialog button {
+    background: rgba(157, 123, 255, .22) !important;
+    color: #efeaff !important;
+    border: 1px solid rgba(157, 123, 255, .38) !important;
+    border-radius: 8px !important;
+    padding: 6px 15px !important;
+    cursor: pointer !important;
+    font-size: 12px !important;
+    font-weight: 500 !important;
+    line-height: 1.3 !important;
+    text-shadow: none !important;
+    box-shadow: none !important;
+    filter: none !important;
+    opacity: 1 !important;
+}
+
+.qrpick-panel button:hover,
+#qrpick-dialog button:hover {
+    background: rgba(157, 123, 255, .42) !important;
+    border-color: rgba(157, 123, 255, .7) !important;
+}
+
+/* 主要動作：套用 */
+#qrpick-apply {
+    background: linear-gradient(135deg, #8b63ff, #6b8dff) !important;
+    border-color: transparent !important;
+    color: #fff !important;
+    font-weight: 600 !important;
+    box-shadow: 0 4px 14px rgba(139, 99, 255, .35) !important;
+}
+
+#qrpick-apply:hover {
+    filter: brightness(1.12) !important;
+}
+
+/* 次要動作：關閉 */
+#qrpick-cancel {
+    background: rgba(255, 255, 255, .05) !important;
+    border-color: rgba(255, 255, 255, .12) !important;
+    color: #a9a5bd !important;
+}
+
+#qrpick-cancel:hover {
+    background: rgba(255, 255, 255, .1) !important;
+    color: #e8e6f0 !important;
+}
+
+/* ── 底部 ─────────────────────────────────────── */
+.qrpick-footer {
+    display: flex;
+    gap: 10px;
+    justify-content: flex-end;
+    padding-top: 12px;
+    border-top: 1px solid rgba(255, 255, 255, .07);
+}
+
+/* ── 設定抽屜 ─────────────────────────────────── */
+.qrpick-spacer {
+    flex: 1;
+}
+
+.qrpick-gear {
+    cursor: pointer;
+    font-size: 15px;
+    opacity: .45;
+    padding: 2px 6px;
+    border-radius: 6px;
+    transition: opacity .15s, background .15s, transform .3s;
+    user-select: none;
+}
+
+.qrpick-gear:hover {
+    opacity: 1;
+    background: rgba(255, 255, 255, .08);
+}
+
+.qrpick-gear.active {
+    opacity: 1;
+    transform: rotate(60deg);
+    color: #b79cff;
+}
+
+.qrpick-settings {
+    border-top: 1px solid rgba(255, 255, 255, .07);
+    padding-top: 12px;
+    font-size: 12px;
+    animation: qrpick-slide .18s ease-out;
+}
+
+@keyframes qrpick-slide {
+    from {
+        opacity: 0;
+        transform: translateY(-6px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.qrpick-set-title {
+    font-size: 10px;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+    opacity: .45;
+    margin-bottom: 6px;
+}
+
+.qrpick-lang {
+    display: flex;
+    gap: 8px;
+}
+
+.qrpick-langbtn {
+    min-width: 76px;
+}
+
+.qrpick-langbtn.active {
+    background: rgba(157, 123, 255, .55) !important;
+    border-color: rgba(157, 123, 255, .9) !important;
+    color: #fff !important;
+}
+
+/* ── 世界書搜尋列 ─────────────────────────────── */
+.qrpick-wbtools {
+    display: flex;
+    gap: 6px;
+    margin: 0 0 6px;
+}
+
+.qrpick-wbtools input {
+    flex: 1;
+    margin: 0 !important;
+    padding: 4px 8px !important;
+    font-size: 12px !important;
+}
+
+#qrpick-wbtoggle {
+    flex: 0 0 auto;
+    padding: 4px 10px !important;
+    font-size: 11px !important;
+    letter-spacing: .5px;
+}
+
+#qrpick-wbtoggle.active {
+    background: rgba(255, 110, 160, .35) !important;
+    border-color: rgba(255, 110, 160, .7) !important;
+    color: #ffd6e5 !important;
+}
+
+.qrpick-wbcount {
+    opacity: .55;
+    font-size: 10px;
+    letter-spacing: 0;
+    text-transform: none;
+}
+
+/* ── 記憶條目標記 ─────────────────────────────── */
+.qrpick-star {
+    color: #ffcf5c;
+    filter: drop-shadow(0 0 3px rgba(255, 207, 92, .6));
+}
+
+#qrpick-memhide {
+    flex: 0 0 auto;
+    padding: 4px 9px !important;
+    font-size: 12px !important;
+}
+
+#qrpick-memhide.active {
+    background: rgba(255, 207, 92, .3) !important;
+    border-color: rgba(255, 207, 92, .75) !important;
+    color: #ffe9a8 !important;
+}
+
+/* ── 設定：全覆蓋面板（不再是底部堆疊）──────────────── */
+.qrpick-panel {
+    position: relative;
+    overflow: hidden;
+}
+
+.qrpick-settings {
+    position: absolute;
+    inset: 0;
+    z-index: 20;
+    display: none;
+    flex-direction: column;
+    gap: 4px;
+    background: linear-gradient(160deg, #221f2f 0%, #17151f 100%);
+    border-radius: 16px;
+    padding: 16px 18px;
+    overflow: auto;
+    animation: qrpick-fade .16s ease-out;
+}
+
+@keyframes qrpick-fade {
+    from {
+        opacity: 0;
+        transform: scale(.99);
+    }
+
+    to {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+.qrpick-settings-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: 10px;
+    margin-bottom: 6px;
+    border-bottom: 1px solid rgba(255, 255, 255, .08);
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: .5px;
+}
+
+.qrpick-settings-close {
+    cursor: pointer;
+    opacity: .5;
+    font-size: 14px;
+    padding: 0 4px;
+    border-radius: 4px;
+}
+
+.qrpick-settings-close:hover {
+    opacity: 1;
+    background: rgba(255, 255, 255, .1);
+}
+
+/* ── Capture 測試區 ───────────────────────────── */
+.qrpick-cap {
+    border-top: 1px solid rgba(255, 255, 255, .07);
+    padding-top: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-height: 190px;
+    min-height: 0;
+}
+
+.qrpick-cap-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 10px;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+    opacity: .6;
+}
+
+.qrpick-cap-head button {
+    padding: 3px 10px !important;
+    font-size: 11px !important;
+    text-transform: none;
+    letter-spacing: 0;
+}
+
+.qrpick-capout {
+    flex: 1;
+    overflow: auto;
+    font-family: ui-monospace, Consolas, monospace;
+    font-size: 11.5px;
+    line-height: 1.55;
+    color: #cdc9dd;
+    scrollbar-width: thin;
+}
+
+.qrpick-capitem {
+    padding: 5px 7px;
+    border-radius: 7px;
+    background: rgba(255, 255, 255, .035);
+    margin-bottom: 5px;
+}
+
+.qrpick-caphit {
+    font-size: 10px;
+    opacity: .45;
+    margin-bottom: 2px;
+}
+
+.qrpick-capm0 {
+    margin: 0 0 4px;
+    padding: 4px 6px;
+    background: rgba(0, 0, 0, .3);
+    border-radius: 5px;
+    white-space: pre-wrap;
+    word-break: break-all;
+    color: #a8e6a1;
+    font-size: 11px;
+}
+
+.qrpick-capg {
+    display: flex;
+    gap: 6px;
+    padding: 1px 0;
+    word-break: break-all;
+}
+
+.qrpick-capi {
+    color: #8bb8ff;
+    flex: 0 0 auto;
+    font-size: 10.5px;
+    opacity: .85;
+}
+
+.qrpick-bad {
+    color: #ff8a9b;
+    padding: 4px 6px;
+    background: rgba(255, 90, 120, .1);
+    border-radius: 5px;
+    margin-bottom: 5px;
+    font-size: 11px;
+}
+
+.qrpick-dim {
+    opacity: .45;
+    font-size: 11px;
+}
+
+/* ── 掃描結果 ─────────────────────────────────── */
+.qrpick-cap-btns {
+    display: flex;
+    gap: 6px;
+}
+
+.qrpick-capstat {
+    font-size: 11px;
+    opacity: .8;
+    margin-bottom: 6px;
+    letter-spacing: 0;
+}
+
+.qrpick-bad-inline {
+    color: #ff8a9b;
+    font-weight: 600;
+}
+
+.qrpick-caplist {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    margin-bottom: 6px;
+    max-height: 130px;
+    overflow: auto;
+}
+
+.qrpick-caprow {
+    display: flex;
+    gap: 8px;
+    padding: 3px 6px;
+    border-radius: 5px;
+    font-size: 11px;
+    background: rgba(255, 255, 255, .03);
+    align-items: baseline;
+}
+
+.qrpick-caprow.bad {
+    background: rgba(255, 90, 120, .09);
+}
+
+.qrpick-capidx {
+    color: #8bb8ff;
+    flex: 0 0 auto;
+    font-size: 10.5px;
+}
+
+.qrpick-capsnip {
+    opacity: .6;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.qrpick-capsample {
+    padding: 5px 7px;
+    border-radius: 7px;
+    background: rgba(255, 255, 255, .035);
+}
+
+#qrpick-regenstatus {
+    background: rgba(255, 207, 92, .2) !important;
+    border-color: rgba(255, 207, 92, .45) !important;
+    color: #ffe9a8 !important;
+}
+
+.qrpick-ok {
+    color: #8fe39a;
+    font-size: 11.5px;
+    padding: 4px 2px;
+}
+
+.qrpick-capwhy {
+    color: #ff9aab;
+    flex: 0 0 auto;
+    font-size: 10.5px;
+    opacity: .9;
+}
+
+.qrpick-mode {
+    float: right;
+    font-size: 9.5px;
+    opacity: .35;
+    letter-spacing: .5px;
+}
+
+/* ── 變形段落標記 ─────────────────────────────── */
+mark.qrpick-mark {
+    background: rgba(255, 80, 110, .28);
+    color: inherit;
+    border: 1px dashed rgba(255, 90, 120, .85);
+    border-radius: 4px;
+    padding: 1px 2px;
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+}
+
+#qrpick-mark {
+    background: rgba(255, 90, 120, .22) !important;
+    border-color: rgba(255, 90, 120, .5) !important;
+    color: #ffc2cd !important;
+}
+
+#qrpick-wrap {
+    background: rgba(140, 200, 255, .2) !important;
+    border-color: rgba(140, 200, 255, .45) !important;
+    color: #cfe6ff !important;
+}
+
+#qrpick-fix {
+    background: linear-gradient(135deg, #3fbf7f, #2fa8a0) !important;
+    border-color: transparent !important;
+    color: #fff !important;
+    font-weight: 600 !important;
+}
+
+/* ── 修復預覽 diff ────────────────────────────── */
+.qrpick-diff {
+    padding: 7px 9px;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, .04);
+    margin-bottom: 6px;
+    font-size: 11px;
+}
+
+.qrpick-diff-old {
+    opacity: .45;
+    text-decoration: line-through;
+    white-space: pre-wrap;
+    word-break: break-all;
+    padding: 3px 6px;
+    border-radius: 5px;
+    background: rgba(255, 90, 120, .08);
+}
+
+.qrpick-diff-arrow {
+    text-align: center;
+    opacity: .35;
+    font-size: 11px;
+    line-height: 1.4;
+}
+
+.qrpick-diff-new {
+    white-space: pre-wrap;
+    word-break: break-all;
+    padding: 3px 6px;
+    border-radius: 5px;
+    background: rgba(80, 220, 140, .1);
+    color: #b8f0cf;
+}
+
+.qrpick-diff-pick {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    margin-top: 5px;
+    font-size: 10.5px;
+    opacity: .7;
+    cursor: pointer;
+}
+
+#qrpick-dropfix {
+    background: rgba(255, 255, 255, .05) !important;
+    border-color: rgba(255, 255, 255, .12) !important;
+    color: #a9a5bd !important;
+}
+
+.qrpick-check {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 4px 2px;
+    font-size: 12px;
+    opacity: .8;
+    cursor: pointer;
+}
+
+.qrpick-check:hover {
+    opacity: 1;
+}
+
+.qrpick-check input[type="checkbox"] {
+    width: auto !important;
+    margin: 0 !important;
+    accent-color: #9d7bff;
+    cursor: pointer;
+}
+
+.qrpick-wbck {
+    width: auto !important;
+    margin: 0 3px 0 0 !important;
+    padding: 0 !important;
+    accent-color: #5fb4ff;
+    cursor: pointer;
+    vertical-align: middle;
+}
+
+.qrpick-item {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+}
+
+.qrpick-item > input.qrpick-wbck {
+    flex: 0 0 auto;
+}
