@@ -1432,32 +1432,3 @@ mark.qrpick-mark {
     cursor: pointer;
 }
 
-/* ── checkbox 用自訂樣式，避免系統 ✓ 和 accent 重疊 ── */
-.qrpick-check input[type="checkbox"] {
-    appearance: none !important;
-    -webkit-appearance: none !important;
-    width: 16px !important;
-    height: 16px !important;
-    border: 1.5px solid rgba(157, 123, 255, .55) !important;
-    border-radius: 4px !important;
-    background: transparent !important;
-    position: relative;
-    flex: 0 0 auto;
-}
-
-.qrpick-check input[type="checkbox"]:checked {
-    background: #9d7bff !important;
-    border-color: #9d7bff !important;
-}
-
-.qrpick-check input[type="checkbox"]:checked::after {
-    content: '';
-    position: absolute;
-    left: 4px;
-    top: 1px;
-    width: 5px;
-    height: 9px;
-    border: solid #fff;
-    border-width: 0 2px 2px 0;
-    transform: rotate(45deg);
-}
