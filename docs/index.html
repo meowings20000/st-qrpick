@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>重生狀態欄 · QR Pick — SillyTavern 正則修復擴充</title>
+<meta name="description" content="SillyTavern 第三方擴充：管理角色卡正則與世界書條目，變形偵測、AI 修復、重 roll、diff 預覽。">
+<style>
+  :root{
+    --bg:#0b0d12; --bg2:#11151d; --card:#151a24; --line:#232b3a;
+    --text:#e8edf7; --muted:#93a0b8; --accent:#6ee7b7; --accent2:#7aa2ff;
+    --warn:#ffb86b; --radius:16px;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:radial-gradient(1200px 600px at 80% -10%, #1b2740 0%, transparent 60%),radial-gradient(900px 500px at -10% 20%, #16302b 0%, transparent 55%),var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;line-height:1.65}
+  a{color:var(--accent2);text-decoration:none}
+  a:hover{text-decoration:underline}
+  .wrap{max-width:1040px;margin:0 auto;padding:0 22px}
+  header{padding:22px 0;display:flex;justify-content:space-between;align-items:center;gap:12px}
+  .brand{font-weight:700;letter-spacing:.2px}
+  .brand span{color:var(--accent)}
+  nav a{color:var(--muted);margin-left:18px;font-size:14px}
+  nav a:hover{color:var(--text);text-decoration:none}
+  .hero{padding:58px 0 34px}
+  .badge{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;color:var(--accent);border:1px solid #2a4a44;background:#0f201d;padding:4px 12px;border-radius:999px}
+  h1{font-size:clamp(30px,5vw,52px);line-height:1.15;margin:18px 0 10px;letter-spacing:-.5px}
+  h1 em{font-style:normal;background:linear-gradient(90deg,#6ee7b7,#7aa2ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .sub{color:var(--muted);font-size:clamp(15px,2vw,18px);max-width:720px;margin:0 0 26px}
+  .btns{display:flex;flex-wrap:wrap;gap:12px}
+  .btn{display:inline-block;padding:11px 20px;border-radius:12px;font-weight:600;font-size:15px;border:1px solid var(--line);color:var(--text);background:var(--card)}
+  .btn.primary{background:linear-gradient(135deg,#34d399,#3b82f6);color:#06121a;border:none}
+  .btn:hover{text-decoration:none;transform:translateY(-1px)}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:24px}
+  .chip{font-size:12.5px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:4px 11px;background:#0e131b}
+  section{padding:38px 0}
+  h2{font-size:26px;margin:0 0 6px}
+  .lead{color:var(--muted);margin:0 0 24px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px}
+  .card{background:linear-gradient(180deg,#161c27,#121722);border:1px solid var(--line);border-radius:var(--radius);padding:18px 18px 16px}
+  .card h3{margin:0 0 6px;font-size:16px;display:flex;align-items:center;gap:8px}
+  .card p{margin:0;color:var(--muted);font-size:14px}
+  .num{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:8px;background:#1c2636;color:var(--accent);font-size:13px;font-weight:700;flex:none}
+  pre{background:#0d1118;border:1px solid var(--line);border-radius:12px;padding:16px 18px;overflow:auto;font-size:13.5px;line-height:1.6}
+  code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  .codeblock{position:relative}
+  .copy{position:absolute;top:10px;right:10px;font-size:12px;padding:4px 10px;border-radius:8px;border:1px solid var(--line);background:#1a2230;color:var(--muted);cursor:pointer}
+  .copy:hover{color:var(--text)}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--muted);font-weight:600;font-size:13px}
+  .note{border-left:3px solid var(--warn);background:#1b1710;border-radius:0 12px 12px 0;padding:12px 16px;color:#e9d7bd;font-size:14px;margin-top:16px}
+  footer{border-top:1px solid var(--line);margin-top:40px;padding:26px 0 40px;color:var(--muted);font-size:13.5px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px}
+  .steps{counter-reset:s;display:grid;gap:14px}
+  .step{display:grid;grid-template-columns:30px 1fr;gap:12px}
+  .step h3{margin:0 0 4px;font-size:15.5px}
+  .step p{margin:0;color:var(--muted);font-size:14px}
+  @media (max-width:640px){ nav{display:none} .hero{padding-top:34px} }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div class="brand">🔄 重生狀態欄 · <span>QR Pick</span></div>
+  <nav>
+    <a href="#features">功能</a>
+    <a href="#install">安裝</a>
+    <a href="#usage">使用</a>
+    <a href="#notes">注意</a>
+    <a href="https://github.com/meowings20000/st-qrpick" target="_blank" rel="noopener">GitHub ↗</a>
+  </nav>
+</header>
+
+<section class="hero">
+  <div class="badge">● v1.2.1 · MIT · SillyTavern 1.19.x</div>
+  <h1>把跑掉的正則輸出，<em>一鍵救回來。</em></h1>
+  <p class="sub">SillyTavern 第三方擴充。在輸入框旁加一顆 🔄，彈出面板管理角色卡的<strong>正則</strong>與<strong>世界書條目</strong>；偵測變形樓層、送自訂 API 修復、diff 預覽確認後才寫入——手機也能用。</p>
+  <div class="btns">
+    <a class="btn primary" href="#install">開始安裝</a>
+    <a class="btn" href="https://github.com/meowings20000/st-qrpick" target="_blank" rel="noopener">原始碼 GitHub</a>
+  </div>
+  <div class="chips">
+    <span class="chip">🀄 繁體 / 简体 / English</span>
+    <span class="chip">📱 手機版介面</span>
+    <span class="chip">⚡ 串流進度 · 自動重試 · 可停止</span>
+    <span class="chip">🔁 逐段重 roll</span>
+    <span class="chip">🧩 三層變形偵測</span>
+    <span class="chip">🔒 只存 localStorage</span>
+  </div>
+</section>
+
+<section id="features">
+  <h2>功能</h2>
+  <p class="lead">從「找出壞掉的樓層」到「修好、確認、存檔、重新渲染」，一條龍。</p>
+  <div class="grid">
+    <div class="card"><h3><span class="num">1</span>正則 / 世界書一覽</h3><p>單選啟用，左側列表、右側原文預覽。世界書可即時搜尋標題與內文，<code>DB</code> 一鍵隱藏 <code>TavernDB-</code> 開頭條目。</p></div>
+    <div class="card"><h3><span class="num">2</span>記憶條目</h3><p>自訂名稱／前綴，命中的條目標 ★ 或一鍵遮蔽。</p></div>
+    <div class="card"><h3><span class="num">3</span>三層變形偵測</h3><p>① 從正則抽取字面量錨點框候選；② 用正常樣本比對結構指紋（分隔符數、行數、欄位名）；③ 沒錨點就退回 <code>&lt;tag&gt;</code> 偵測。</p></div>
+    <div class="card"><h3><span class="num">4</span>標記</h3><p>把變形段落在聊天區用紅虛線框出——只顯示，不動資料。</p></div>
+    <div class="card"><h3><span class="num">5</span>AI 修復</h3><p>變形段落送自訂 API，串流顯示進度、自動重試、可中途停止；失敗自動校正分隔符與標籤結構。</p></div>
+    <div class="card"><h3><span class="num">6</span>diff 預覽 + 微調</h3><p>全文比對高亮（前後綴＋細粒度 LCS），差異欄位一目了然；可以 ✏️ 手動微調再存。</p></div>
+    <div class="card"><h3><span class="num">7</span>正則驗證 + 確認套用</h3><p>套用前先驗證輸出符不符合正則；按「✓ 確認套用」才 <code>saveChat</code> 寫入並重新渲染。</p></div>
+    <div class="card"><h3><span class="num">8</span>逐段重 roll</h3><p>不滿意的那一段按 🔄 重生成，顯示字數／思考中狀態，不影響其他段落。</p></div>
+    <div class="card"><h3><span class="num">9</span>參考資料</h3><p>可附上該層完整原文、選取的世界書條目，或全部世界書（不限長度）。</p></div>
+    <div class="card"><h3><span class="num">10</span>自訂 API</h3><p>Base URL / Model / Key 存在瀏覽器 localStorage，可測試連線、抓 /models 清單。</p></div>
+  </div>
+</section>
+
+<section id="install">
+  <h2>安裝</h2>
+  <p class="lead">把 repo 放進 SillyTavern 的 third-party 擴充資料夾即可。</p>
+  <div class="steps">
+    <div class="step"><span class="num">1</span><div><h3>下載到擴充資料夾</h3>
+<div class="codeblock"><button class="copy" onclick="cp(this)">複製</button><pre><code>cd SillyTavern/public/scripts/extensions/third-party
+git clone https://github.com/meowings20000/st-qrpick.git qrpick</code></pre></div>
+    </div></div>
+    <div class="step"><span class="num">2</span><div><h3>重啟 SillyTavern</h3><p>到「擴充功能」面板確認「重生狀態欄 · QR Pick」已啟用。</p></div></div>
+    <div class="step"><span class="num">3</span><div><h3>更新（之後）</h3>
+<div class="codeblock"><button class="copy" onclick="cp(this)">複製</button><pre><code>cd SillyTavern/public/scripts/extensions/third-party/qrpick
+git pull</code></pre></div>
+    </div></div>
+  </div>
+</section>
+
+<section id="usage">
+  <h2>使用</h2>
+  <p class="lead">四步搞定一層。</p>
+  <div class="grid">
+    <div class="card"><h3><span class="num">1</span>開面板</h3><p>輸入框右側點 🔄。</p></div>
+    <div class="card"><h3><span class="num">2</span>選正則 + 世界書</h3><p>選一條正則、選一個世界書條目。</p></div>
+    <div class="card"><h3><span class="num">3</span>測試 → 標記</h3><p>按「測試正則」看有沒有變形；有就「標記」確認位置。</p></div>
+    <div class="card"><h3><span class="num">4</span>修復 → 確認套用</h3><p>「修復」→ 檢查 diff（可重 roll / 微調）→「✓ 確認套用」儲存並重新渲染。</p></div>
+  </div>
+</section>
+
+<section id="settings">
+  <h2>⚙ 設定</h2>
+  <table>
+    <tr><th>樓層範圍</th><td>留空 = 只看當前層；也可填 1-10、3,5,8 之類。</td></tr>
+    <tr><th>自訂 API</th><td>Base URL（自動去掉 <code>/chat/completions</code>、<code>/models</code> 尾綴）、Model、Key。金鑰只存在瀏覽器 localStorage。</td></tr>
+    <tr><th>參考資料</th><td>當前層完整原文 / 選取的世界書條目 / 全部世界書。</td></tr>
+    <tr><th>語言</th><td>繁體中文、简体中文、English。</td></tr>
+  </table>
+</section>
+
+<section id="notes">
+  <h2>注意</h2>
+  <div class="note">「確認套用」會直接寫入聊天存檔（並重新渲染），建議先自行備份聊天檔。「帶上全部世界書」不設長度上限，context 小的模型可能爆。僅在 SillyTavern 1.19.x + 現代瀏覽器測試過。</div>
+</section>
+
+<footer>
+  <div>© 2026 meowings20000 · MIT License</div>
+  <div><a href="https://github.com/meowings20000/st-qrpick" target="_blank" rel="noopener">github.com/meowings20000/st-qrpick</a></div>
+</footer>
+
+</div>
+<script>
+function cp(btn){
+  var t = btn.parentNode.querySelector('code').innerText;
+  navigator.clipboard.writeText(t).then(function(){ btn.textContent='已複製 ✓'; setTimeout(function(){ btn.textContent='複製'; },1500); });
+}
+</script>
+</body>
+</html>

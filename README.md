@@ -1,5 +1,7 @@
 # 重生狀態欄 · QR Pick
 
+🌐 官網：https://meowings20000.github.io/st-qrpick/
+
 SillyTavern 第三方擴充：在輸入框旁加一顆 🔄，彈出面板管理**角色卡正則**與**世界書條目**，並支援用自訂 API 重生、變形偵測與 AI 修復。
 
 ## 功能
