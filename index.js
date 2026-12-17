@@ -1,5 +1,5 @@
 import { getContext, extension_settings } from '../../../extensions.js';
-import { saveSettingsDebounced, getRequestHeaders } from '../../../../script.js';
+import { saveSettingsDebounced, getRequestHeaders, saveChat as saveChatDirect } from '../../../../script.js';
 
 const CFG_KEY = 'qrpick_custom_api';
 const LANG_KEY = 'qrpick_lang';
@@ -104,16 +104,26 @@ const I18N = {
         corrNone: '沒有 [correction] 段落',
         fixing: '修復中…',
         fixProg: (cur, all, floor, chars, think) => `修復中 ${cur}/${all} (#${floor}${chars ? ` · ${chars}字` : think ? ` · 思考中 ${think}字` : ''})`,
+        autoFixing: floor => `自動校正分隔符與正則結構中 (#${floor})…`,
         retrying: (n, max) => `網路波動，重試中 (${n}/${max})…`,
         stopFix: '停止修復',
         stoppedFix: '已停止修復',
         floatRunning: (cur, all, floor, chars, think) => `修復中 ${cur}/${all} · #${floor}${chars ? ` (${chars}字)` : think ? ' (思考中…)' : ''}`,
-        floatDone: (ok, all) => `修復完成 (${ok}/${all} 段可套用) · 點此查看`,
+        floatDone: (ok, all) => `修復完成 (${ok}/${all} 段待套用) · 點此確認儲存`,
         floatFail: '修復失敗 · 點此查看',
         fixFailed: n => `${n} 段修復失敗`,
-        pendingStat: (ok, all) => `預覽：${ok}/${all} 段可修復（確認後才寫入）`,
+        pendingStat: (ok, all) => `預覽：${ok}/${all} 段已生成（請按「確認套用」寫入存檔並重新渲染）`,
         useThis: '採用',
-        applyFix: '確認套用',
+        reroll: '🔄 重roll',
+        rerolling: (floor, chars, think) => `重roll中 (#${floor}${chars ? ` · ${chars}字` : think ? ` · 思考中 ${think}字` : ''})…`,
+        applyFix: '✓ 確認套用（儲存並渲染）',
+        savingFix: '儲存並渲染中…',
+        validOk: '✓ 正則驗證通過（套用後可立即渲染）',
+        validFail: msg => `⚠ 仍不符正則（套用後可能無法渲染）：${msg}`,
+        diffOldLabel: n => `損壞原文（共 ${n} 字）`,
+        diffNewLabel: n => `修復後全文（共 ${n} 字）`,
+        editFix: '✏️ 微調',
+        doneEdit: '✓ 完成微調',
         ctxOrig: '帶上這層完整原文作參考',
         ctxWbNone: '不帶世界書',
         ctxWb: '帶上世界書作參考',
@@ -123,11 +133,12 @@ const I18N = {
         refOrig: '【這一層的完整原文（參考）】',
         refWb: '【世界書設定（參考）】',
         dropFix: '取消',
-        fixPrompt: (find, repl, bad, extra) => [
+        fixPrompt: (find, repl, bad, extra, specHint) => [
             '你是格式修復器。下面是一段從角色扮演輸出中截取出來、結構損壞的狀態欄。',
             '',
             '【正確格式必須符合這個正則】',
             find,
+            ...(specHint ? ['', specHint] : []),
             '',
             '【修復後會套用的替換模板（$1 $2 … 是捕獲組）】',
             repl || '(無)',
@@ -137,7 +148,7 @@ const I18N = {
             '',
             '要求：',
             '1. 只輸出修復後的完整狀態欄本體，不要包含任何說明文字',
-            '2. 保留原文已有的資料，缺少的欄位依上下文合理補齊；無法判斷就留空位',
+            '2. 保留原文已有的資料，缺少的欄位依上下文合理補齊；無法判斷就留空位，嚴格確保每個標籤內的半形分隔符「|」數量與正則完全一致',
             '3. 不要加 markdown 代碼塊、不要加 ``` 符號',
             '4. 若原文完全無法辨識，只輸出 EMPTY',
         ].join(String.fromCharCode(10)) + (extra || ''),
@@ -230,16 +241,26 @@ const I18N = {
         corrNone: '没有 [correction] 段落',
         fixing: '修复中…',
         fixProg: (cur, all, floor, chars, think) => `修复中 ${cur}/${all} (#${floor}${chars ? ` · ${chars}字` : think ? ` · 思考中 ${think}字` : ''})`,
+        autoFixing: floor => `自动校正分隔符与正则结构中 (#${floor})…`,
         retrying: (n, max) => `网络波动，重试中 (${n}/${max})…`,
         stopFix: '停止修复',
         stoppedFix: '已停止修复',
         floatRunning: (cur, all, floor, chars, think) => `修复中 ${cur}/${all} · #${floor}${chars ? ` (${chars}字)` : think ? ' (思考中…)' : ''}`,
-        floatDone: (ok, all) => `修复完成 (${ok}/${all} 段可套用) · 点此查看`,
+        floatDone: (ok, all) => `修复完成 (${ok}/${all} 段待套用) · 点此确认保存`,
         floatFail: '修复失败 · 点此查看',
         fixFailed: n => `${n} 段修复失败`,
-        pendingStat: (ok, all) => `预览：${ok}/${all} 段可修复（确认后才写入）`,
+        pendingStat: (ok, all) => `预览：${ok}/${all} 段已生成（请按“确认套用”写入存档并重新渲染）`,
         useThis: '采用',
-        applyFix: '确认套用',
+        reroll: '🔄 重roll',
+        rerolling: (floor, chars, think) => `重roll中 (#${floor}${chars ? ` · ${chars}字` : think ? ` · 思考中 ${think}字` : ''})…`,
+        applyFix: '✓ 确认套用（保存并渲染）',
+        savingFix: '保存并渲染中…',
+        validOk: '✓ 正则验证通过（套用后可立即渲染）',
+        validFail: msg => `⚠ 仍不符正则（套用后可能无法渲染）：${msg}`,
+        diffOldLabel: n => `损坏原文（共 ${n} 字）`,
+        diffNewLabel: n => `修复后全文（共 ${n} 字）`,
+        editFix: '✏️ 微调',
+        doneEdit: '✓ 完成微调',
         ctxOrig: '带上这层完整原文作参考',
         ctxWbNone: '不带世界书',
         ctxWb: '带上世界书作参考',
@@ -249,11 +270,12 @@ const I18N = {
         refOrig: '【这一层的完整原文（参考）】',
         refWb: '【世界书设定（参考）】',
         dropFix: '取消',
-        fixPrompt: (find, repl, bad, extra) => [
+        fixPrompt: (find, repl, bad, extra, specHint) => [
             '你是格式修复器。下面是一段从角色扮演输出中截取出来、结构损坏的状态栏。',
             '',
             '【正确格式必须符合这个正则】',
             find,
+            ...(specHint ? ['', specHint] : []),
             '',
             '【修复后会套用的替换模板（$1 $2 … 是捕获组）】',
             repl || '(無)',
@@ -263,7 +285,7 @@ const I18N = {
             '',
             '要求：',
             '1. 只输出修复后的完整状态栏本体，不要包含任何说明文字',
-            '2. 保留原文已有的数据，缺少的字段依上下文合理补齐；无法判断就留空位',
+            '2. 保留原文已有的数据，缺少的字段依上下文合理补齐；无法判断就留空位，严格确保每个标签内的半角分隔符“|”数量与正则完全一致',
             '3. 不要加 markdown 代码块、不要加 ``` 符号',
             '4. 若原文完全无法辨识，只输出 EMPTY',
         ].join(String.fromCharCode(10)) + (extra || ''),
@@ -356,16 +378,26 @@ const I18N = {
         corrNone: 'No [correction] blocks',
         fixing: 'Fixing…',
         fixProg: (cur, all, floor, chars, think) => `Fixing ${cur}/${all} (#${floor}${chars ? ` · ${chars}c` : think ? ` · thinking` : ''})`,
+        autoFixing: floor => `Auto-correcting pipe/tag counts (#${floor})…`,
         retrying: (n, max) => `Retrying (${n}/${max})…`,
         stopFix: 'Stop',
         stoppedFix: 'Stopped',
         floatRunning: (cur, all, floor, chars, think) => `Fixing ${cur}/${all} · #${floor}${chars ? ` (${chars}c)` : think ? ' (thinking…)' : ''}`,
-        floatDone: (ok, all) => `Repair done (${ok}/${all} ready) · View`,
+        floatDone: (ok, all) => `Repair done (${ok}/${all} ready) · Tap to apply`,
         floatFail: 'Repair failed · View',
         fixFailed: n => `${n} failed`,
-        pendingStat: (ok, all) => `Preview: ${ok}/${all} fixable (nothing written yet)`,
+        pendingStat: (ok, all) => `Preview: ${ok}/${all} generated (press Apply to save & render)`,
         useThis: 'Use',
-        applyFix: 'Apply',
+        reroll: '🔄 Reroll',
+        rerolling: (floor, chars) => `Rerolling (#${floor}${chars ? ` · ${chars}c` : ''})…`,
+        applyFix: '✓ Apply & Render',
+        savingFix: 'Saving & rendering…',
+        validOk: '✓ Regex check passed (ready to render)',
+        validFail: msg => `⚠ Regex mismatch: ${msg}`,
+        diffOldLabel: n => `Broken original (${n} chars)`,
+        diffNewLabel: n => `Repaired full text (${n} chars)`,
+        editFix: '✏️ Edit',
+        doneEdit: '✓ Done',
         ctxOrig: 'Full message',
         ctxWbNone: 'No world info',
         ctxWb: 'Include world info as reference',
@@ -375,11 +407,12 @@ const I18N = {
         refOrig: '[Full message for reference]',
         refWb: '[World info for reference]',
         dropFix: 'Cancel',
-        fixPrompt: (find, repl, bad, extra) => [
+        fixPrompt: (find, repl, bad, extra, specHint) => [
             'You are a format repairer. Below is a structurally broken status block extracted from a roleplay output.',
             '',
             '[The correct format must match this regex]',
             find,
+            ...(specHint ? ['', specHint] : []),
             '',
             '[Replacement template used after repair ($1 $2 ... are capture groups)]',
             repl || '(none)',
@@ -389,7 +422,7 @@ const I18N = {
             '',
             'Requirements:',
             '1. Output only the repaired status block itself, no commentary',
-            '2. Keep existing data; fill missing fields plausibly, leave blank if unsure',
+            '2. Keep existing data; fill missing fields plausibly, leave blank if unsure, and ensure exact "|" pipe count per tag',
             '3. No markdown code fences, no ```',
             '4. If unreadable, output only EMPTY',
         ].join(String.fromCharCode(10)) + (extra || ''),
@@ -527,6 +560,125 @@ function cleanModelOutput(raw) {
     const fence = txt.match(/^```[\w-]*\r?\n([\s\S]*?)\r?\n```$/);
     if (fence) txt = fence[1].trim();
     return txt;
+}
+
+/* ── 完整全文比對高亮（不裁切任何字元，標出原文刪除處與新文修改處） ── */
+function diffSegmentInline(a, b, escFn) {
+    if (a === b) return { oldHtml: escFn(a), newHtml: escFn(b) };
+    let p = 0;
+    const minLen = Math.min(a.length, b.length);
+    while (p < minLen && a[p] === b[p]) p++;
+    let s = 0;
+    while (s < (minLen - p) && a[a.length - 1 - s] === b[b.length - 1 - s]) s++;
+
+    const pre = escFn(a.slice(0, p));
+    const suf = s > 0 ? escFn(a.slice(a.length - s)) : '';
+    const midA = a.slice(p, a.length - s);
+    const midB = b.slice(p, b.length - s);
+
+    /* 若中間差異段不太長，再按「| / 標籤 / 詞塊」做細粒度 LCS 對齊，讓哪個欄位改了一目了然 */
+    const tokRe = /([|｜<>=\r\n]+|[^\s|｜<>=\r\n]+|\s+)/g;
+    const tokA = midA.match(tokRe) || [];
+    const tokB = midB.match(tokRe) || [];
+    if (tokA.length && tokB.length && tokA.length * tokB.length <= 25000) {
+        const m = tokA.length, n = tokB.length;
+        const dp = Array.from({ length: m + 1 }, () => new Uint16Array(n + 1));
+        for (let i = m - 1; i >= 0; i--) {
+            for (let j = n - 1; j >= 0; j--) {
+                dp[i][j] = tokA[i] === tokB[j]
+                    ? dp[i + 1][j + 1] + 1
+                    : (dp[i + 1][j] >= dp[i][j + 1] ? dp[i + 1][j] : dp[i][j + 1]);
+            }
+        }
+        let outOld = '', outNew = '';
+        let bufDel = '', bufAdd = '';
+        const flush = () => {
+            if (bufDel) { outOld += `<span class="qrpick-chg-del">${escFn(bufDel)}</span>`; bufDel = ''; }
+            if (bufAdd) { outNew += `<span class="qrpick-chg-add">${escFn(bufAdd)}</span>`; bufAdd = ''; }
+        };
+        let i = 0, j = 0;
+        while (i < m && j < n) {
+            if (tokA[i] === tokB[j]) {
+                flush();
+                const eq = escFn(tokA[i]);
+                outOld += eq;
+                outNew += eq;
+                i++; j++;
+            } else if (dp[i + 1][j] >= dp[i][j + 1]) {
+                bufDel += tokA[i++];
+            } else {
+                bufAdd += tokB[j++];
+            }
+        }
+        while (i < m) bufDel += tokA[i++];
+        while (j < n) bufAdd += tokB[j++];
+        flush();
+        return { oldHtml: pre + outOld + suf, newHtml: pre + outNew + suf };
+    }
+
+    return {
+        oldHtml: pre + (midA ? `<span class="qrpick-chg-del">${escFn(midA)}</span>` : '') + suf,
+        newHtml: pre + (midB ? `<span class="qrpick-chg-add">${escFn(midB)}</span>` : '') + suf,
+    };
+}
+
+function buildFullDiffHtml(oldText, newText, escFn) {
+    const aLines = String(oldText ?? '').split('\n');
+    const bLines = String(newText ?? '').split('\n');
+    const m = aLines.length, n = bLines.length;
+    if (m * n > 90000) {
+        return diffSegmentInline(String(oldText ?? ''), String(newText ?? ''), escFn);
+    }
+    const dp = Array.from({ length: m + 1 }, () => new Uint16Array(n + 1));
+    for (let i = m - 1; i >= 0; i--) {
+        for (let j = n - 1; j >= 0; j--) {
+            dp[i][j] = aLines[i] === bLines[j]
+                ? dp[i + 1][j + 1] + 1
+                : (dp[i + 1][j] >= dp[i][j + 1] ? dp[i + 1][j] : dp[i][j + 1]);
+        }
+    }
+    const oldParts = [];
+    const newParts = [];
+    let delChunk = [];
+    let addChunk = [];
+    const flushLines = () => {
+        if (!delChunk.length && !addChunk.length) return;
+        const pairLen = Math.min(delChunk.length, addChunk.length);
+        for (let k = 0; k < pairLen; k++) {
+            const pair = diffSegmentInline(delChunk[k], addChunk[k], escFn);
+            oldParts.push(pair.oldHtml);
+            newParts.push(pair.newHtml);
+        }
+        for (let k = pairLen; k < delChunk.length; k++) {
+            oldParts.push(`<span class="qrpick-chg-del">${escFn(delChunk[k])}</span>`);
+        }
+        for (let k = pairLen; k < addChunk.length; k++) {
+            newParts.push(`<span class="qrpick-chg-add">${escFn(addChunk[k])}</span>`);
+        }
+        delChunk = [];
+        addChunk = [];
+    };
+    let i = 0, j = 0;
+    while (i < m && j < n) {
+        if (aLines[i] === bLines[j]) {
+            flushLines();
+            const lineHtml = escFn(aLines[i]);
+            oldParts.push(lineHtml);
+            newParts.push(lineHtml);
+            i++; j++;
+        } else if (dp[i + 1][j] >= dp[i][j + 1]) {
+            delChunk.push(aLines[i++]);
+        } else {
+            addChunk.push(bLines[j++]);
+        }
+    }
+    while (i < m) delChunk.push(aLines[i++]);
+    while (j < n) addChunk.push(bLines[j++]);
+    flushLines();
+    return {
+        oldHtml: oldParts.join('\n'),
+        newHtml: newParts.join('\n'),
+    };
 }
 
 async function readSseOrJson(res, onChunk) {
@@ -737,6 +889,137 @@ async function apiChatCompletion(cfg, messages, opts = {}) {
     throw lastErr || new Error('Failed to fetch');
 }
 
+/* ── 正則結構解析與自動驗證（防止 AI 算錯分隔符「|」導致寫入後仍無法渲染） ── */
+function parseRegexRaw(raw) {
+    const txt = String(raw || '').trim();
+    const m = txt.match(/^\/(.*)\/([a-z]*)$/s);
+    if (m) return { pattern: m[1], flags: m[2] };
+    return { pattern: txt, flags: '' };
+}
+
+function extractRegexTagSpec(findRegexStr) {
+    const { pattern } = parseRegexRaw(findRegexStr);
+    if (!pattern) return [];
+    const specs = [];
+    const seen = new Set();
+    const openRe = /<([A-Za-z0-9_\u4e00-\u9fff]+)>/g;
+    let m;
+    while ((m = openRe.exec(pattern)) !== null) {
+        const tag = m[1];
+        if (seen.has(tag)) continue;
+        const afterOpen = m.index + m[0].length;
+        const escTag = tag.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const closeRe = new RegExp('<\\\\?/' + escTag + '>');
+        const sub = pattern.slice(afterOpen);
+        const cm = closeRe.exec(sub);
+        if (!cm) continue;
+        const body = sub.slice(0, cm.index);
+        const innerOpen = /<([A-Za-z0-9_\u4e00-\u9fff]+)>/.exec(body);
+        if (innerOpen) {
+            const escInner = innerOpen[1].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            if (new RegExp('<\\\\?/' + escInner + '>').test(body)) continue;
+        }
+        seen.add(tag);
+        const literalPipes = (body.match(/\\\|/g) || []).length;
+        const lastPipeIdx = body.lastIndexOf('\\|');
+        const tailPart = lastPipeIdx >= 0 ? body.slice(lastPipeIdx + 2) : body;
+        const forbidsExtraPipe = /\[\^\|\]/.test(tailPart);
+        specs.push({
+            tag,
+            pipes: literalPipes,
+            fields: literalPipes + 1,
+            forbidsExtraPipe,
+        });
+    }
+    return specs;
+}
+
+function buildRegexSpecHint(findRegexStr) {
+    const specs = extractRegexTagSpec(findRegexStr);
+    if (!specs.length) return '';
+    const lines = [
+        '【各標籤欄位與半形分隔符「|」硬性數量規定（極重要！少一個或多一個都會導致正則無法匹配、前端無法渲染）】',
+    ];
+    specs.forEach(s => {
+        if (s.pipes === 0 && s.forbidsExtraPipe) {
+            lines.push(`- <${s.tag}>...</${s.tag}>：0 個「|」（共 1 欄，內容不可含半形「|」）`);
+        } else if (s.pipes > 0) {
+            lines.push(`- <${s.tag}>...</${s.tag}>：必須剛好有 ${s.pipes} 個「|」（分成 ${s.fields} 欄）`);
+        } else {
+            lines.push(`- <${s.tag}>...</${s.tag}>：共 1 欄（不需「|」分隔）`);
+        }
+    });
+    lines.push('（注意：每個欄位文字內部切勿額外使用半形「|」；若欄位內需分隔請改用「/」或「·」或全形「｜」）');
+    return lines.join('\n');
+}
+
+function validateAgainstRegex(candidate, findRegexStr) {
+    const txt = String(candidate || '').trim();
+    const { pattern, flags } = parseRegexRaw(findRegexStr);
+    if (!txt || !pattern) return { ok: true, issues: [] };
+    const cleanFlags = flags.replace('g', '');
+    let strictOk = false;
+    try {
+        strictOk = new RegExp('^(?:' + pattern + ')$', cleanFlags).test(txt);
+    } catch {
+        try {
+            strictOk = new RegExp(pattern, cleanFlags).test(txt);
+        } catch {
+            return { ok: true, issues: [] };
+        }
+    }
+    if (strictOk) return { ok: true, issues: [] };
+
+    const specs = extractRegexTagSpec(findRegexStr);
+    const issues = [];
+    for (const s of specs) {
+        const escTag = s.tag.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const m = txt.match(new RegExp('<' + escTag + '>([\\s\\S]*?)<\\/' + escTag + '>'));
+        if (!m) {
+            issues.push(`缺少 <${s.tag}>...</${s.tag}>`);
+            continue;
+        }
+        const actualPipes = (m[1].match(/\|/g) || []).length;
+        if (actualPipes < s.pipes || (s.forbidsExtraPipe && actualPipes > s.pipes) || (s.pipes > 0 && actualPipes !== s.pipes)) {
+            const diff = actualPipes - s.pipes;
+            const hint = diff < 0 ? `少 ${-diff} 個 "|"` : `多 ${diff} 個 "|"`;
+            issues.push(`<${s.tag}> 分隔符 ${actualPipes}≠${s.pipes}（${hint}，應為 ${s.fields} 欄）`);
+        }
+    }
+    if (!issues.length) {
+        issues.push('整體結構或開頭/結尾標籤與正則不符');
+    }
+    return { ok: false, issues };
+}
+
+const DRAFT_SESSION_KEY = 'qrpick_pending_draft_v1';
+
+function persistPendingDraft() {
+    try {
+        if (!repairJob.pending.length) {
+            sessionStorage.removeItem(DRAFT_SESSION_KEY);
+            return;
+        }
+        sessionStorage.setItem(DRAFT_SESSION_KEY, JSON.stringify({
+            chatId: repairJob.chatId,
+            pending: repairJob.pending,
+        }));
+    } catch { /* ignore */ }
+}
+
+function restorePendingDraft(curChatId) {
+    if (repairJob.running || repairJob.pending.length || !curChatId) return;
+    try {
+        const raw = sessionStorage.getItem(DRAFT_SESSION_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.chatId === curChatId && Array.isArray(parsed.pending) && parsed.pending.length) {
+            repairJob.chatId = parsed.chatId;
+            repairJob.pending = parsed.pending;
+        }
+    } catch { /* ignore */ }
+}
+
 /* ── 背景修復任務單例（關掉視窗也能持續執行、懸浮顯示進度、重開視窗無縫接續） ── */
 const repairJob = {
     running: false,
@@ -772,7 +1055,9 @@ function updateFloatingBadge() {
     const curChatId = getContext()?.chatId ?? null;
     if (!repairJob.running && repairJob.pending.length && repairJob.chatId && curChatId && repairJob.chatId !== curChatId) {
         repairJob.pending = [];
+        persistPendingDraft();
     }
+    restorePendingDraft(curChatId);
 
     const shouldShow = !dlgOpen && (
         repairJob.running ||
@@ -1077,6 +1362,7 @@ async function openPanel(openSettings = false) {
     updateFloatingBadge();
 
     const $ = id => panel.querySelector('#' + id);
+    const rightEl = panel.querySelector('.qrpick-right');
     const previewEl = $('qrpick-preview');
     const statusEl = $('qrpick-status');
     const settingsEl = $('qrpick-settings');
@@ -1492,6 +1778,7 @@ async function openPanel(openSettings = false) {
         if (!out) return;
 
         if (repairJob.running) {
+            rightEl?.classList.remove('has-pending');
             const cur = Math.min(repairJob.done + 1, Math.max(1, repairJob.total));
             const pct = repairJob.total > 0
                 ? Math.min(98, Math.round(((repairJob.done + (repairJob.streamChars > 0 ? 0.45 : 0.12)) / repairJob.total) * 100))
@@ -1560,14 +1847,17 @@ async function openPanel(openSettings = false) {
 
         /* 去重待修目標並快照參考上下文設定，即使中途關閉視窗也能在背景完整跑完 */
         const dedup = [];
-        for (const { i, seg } of targets) {
-            if (!seg || dedup.some(x => x.i === i && x.seg === seg)) continue;
-            dedup.push({ i, seg });
+        for (const tItem of targets) {
+            const { i, seg } = tItem;
+            const rawSeg = tItem.rawSeg || seg;
+            if (!seg || dedup.some(x => x.i === i && x.rawSeg === rawSeg)) continue;
+            dedup.push({ i, seg, rawSeg });
         }
         if (!dedup.length) { window.toastr?.info?.(t('hintCorr')); return; }
 
         const findRegexSnap = it.findRegex;
         const replaceSnap = it.replaceString || '';
+        const specHint = buildRegexSpecHint(findRegexSnap);
         const abortCtrl = new AbortController();
 
         repairJob.running = true;
@@ -1577,6 +1867,7 @@ async function openPanel(openSettings = false) {
         repairJob.streamChars = 0;
         repairJob.thinkingChars = 0;
         repairJob.pending = [];
+        persistPendingDraft();
         repairJob.chatId = getContext()?.chatId ?? null;
         repairJob.abortCtrl = abortCtrl;
         repairJob.dismissedFloat = false;
@@ -1586,7 +1877,7 @@ async function openPanel(openSettings = false) {
         let aborted = false;
         try {
             for (let idx = 0; idx < dedup.length; idx++) {
-                const { i, seg } = dedup[idx];
+                const { i, seg, rawSeg } = dedup[idx];
                 repairJob.currentFloor = i;
                 repairJob.streamChars = 0;
                 repairJob.thinkingChars = 0;
@@ -1596,7 +1887,7 @@ async function openPanel(openSettings = false) {
                 let good = '';
                 try {
                     const extra = await buildExtra(i);
-                    const prompt = t('fixPrompt')(findRegexSnap, replaceSnap, seg, extra);
+                    const prompt = t('fixPrompt')(findRegexSnap, replaceSnap, seg, extra, specHint);
                     good = String(await apiChatCompletion(cfg, [{ role: 'user', content: prompt }], {
                         signal: abortCtrl.signal,
                         onChunk: (contentAcc, thinkLen) => {
@@ -1610,24 +1901,68 @@ async function openPanel(openSettings = false) {
                             notifyRepairJob();
                         },
                     })).trim();
+
+                    /* 自動驗證：若 AI 輸出的狀態欄仍因少/多「|」不符嚴格正則，立即做 1 次輕量精準自校正 */
+                    if (good && good !== 'EMPTY') {
+                        const firstCheck = validateAgainstRegex(good, findRegexSnap);
+                        if (!firstCheck.ok) {
+                            repairJob.statusText = t('autoFixing')(i);
+                            notifyRepairJob();
+                            const fixupPrompt = [
+                                '你剛才修復輸出的狀態欄仍未通過正則驗證，導致無法在前端渲染，具體問題如下：',
+                                ...firstCheck.issues.map(iss => '- ' + iss),
+                                '',
+                                ...(specHint ? [specHint, ''] : []),
+                                '【正確正則】',
+                                findRegexSnap,
+                                '',
+                                '【你剛才的輸出（請在此基礎上精準修正上述問題）】',
+                                good,
+                                '',
+                                '要求：',
+                                '1. 只針對上述出錯標籤修正半形分隔符「|」數量或缺失標籤（少欄請依上下文補齊對應欄位，多出的「|」請合併或改為「·」），其餘已正確的標籤原樣保留！',
+                                '2. 只輸出修正後的完整狀態欄本體，不要解釋，不要加 ``` 代碼塊。',
+                            ].join('\n');
+                            try {
+                                const retryGood = String(await apiChatCompletion(cfg, [{ role: 'user', content: fixupPrompt }], {
+                                    signal: abortCtrl.signal,
+                                    onChunk: (contentAcc) => {
+                                        repairJob.streamChars = contentAcc.length;
+                                        notifyRepairJob();
+                                    },
+                                })).trim();
+                                if (retryGood && retryGood !== 'EMPTY') {
+                                    const secondCheck = validateAgainstRegex(retryGood, findRegexSnap);
+                                    if (secondCheck.ok || secondCheck.issues.length <= firstCheck.issues.length) {
+                                        good = retryGood;
+                                    }
+                                }
+                            } catch (retryErr) {
+                                if (retryErr?.name === 'AbortError') throw retryErr;
+                                console.warn('[qrpick] auto-fixup pass failed, keeping first output:', retryErr);
+                            }
+                        }
+                    }
                 } catch (e) {
                     if (e?.name === 'AbortError') {
                         aborted = true;
                         break;
                     }
-                    repairJob.pending.push({ i, seg, good: '', err: e.message });
+                    repairJob.pending.push({ i, seg, rawSeg, good: '', err: e.message, findRegex: findRegexSnap, replaceString: replaceSnap });
+                    persistPendingDraft();
                     repairJob.done = idx + 1;
                     notifyRepairJob();
                     continue;
                 }
 
                 if (!good) {
-                    repairJob.pending.push({ i, seg, good: '', err: t('noResp') });
+                    repairJob.pending.push({ i, seg, rawSeg, good: '', err: t('noResp'), findRegex: findRegexSnap, replaceString: replaceSnap });
                 } else if (good === 'EMPTY') {
-                    repairJob.pending.push({ i, seg, good: '', err: 'EMPTY' });
+                    repairJob.pending.push({ i, seg, rawSeg, good: '', err: 'EMPTY', findRegex: findRegexSnap, replaceString: replaceSnap });
                 } else {
-                    repairJob.pending.push({ i, seg, good, err: '' });
+                    repairJob.pending.push({ i, seg, rawSeg, good, err: '', findRegex: findRegexSnap, replaceString: replaceSnap });
                 }
+                persistPendingDraft();
                 repairJob.done = idx + 1;
                 notifyRepairJob();
             }
@@ -1653,66 +1988,363 @@ async function openPanel(openSettings = false) {
         }
     };
 
+    const rerollPendingItem = async (targetIdx) => {
+        if (repairJob.running) return;
+        const item = repairJob.pending[targetIdx];
+        if (!item) return;
+
+        const curIt = sel.cregex >= 0 ? groups[0].items[sel.cregex] : null;
+        const findRegexSnap = item.findRegex || curIt?.findRegex || '';
+        const replaceSnap = item.replaceString ?? curIt?.replaceString ?? '';
+        if (!findRegexSnap) { window.toastr?.warning?.(t('capEmpty')); return; }
+
+        const cfg = readCfg();
+        if (!cfg.base || !cfg.model) {
+            window.toastr?.warning?.(t('needCfg'));
+            settingsEl.style.display = 'flex';
+            $('qrpick-gear').classList.add('active');
+            return;
+        }
+        saveCfg();
+
+        const prevGood = item.good || '';
+        const prevErr = item.err || '';
+        const specHint = buildRegexSpecHint(findRegexSnap);
+        const abortCtrl = new AbortController();
+
+        repairJob.running = true;
+        repairJob.done = 0;
+        repairJob.total = 1;
+        repairJob.currentFloor = item.i;
+        repairJob.streamChars = 0;
+        repairJob.thinkingChars = 0;
+        repairJob.abortCtrl = abortCtrl;
+        repairJob.dismissedFloat = false;
+        repairJob.statusText = t('rerolling')(item.i, 0, 0);
+        notifyRepairJob();
+
+        let aborted = false;
+        try {
+            const extra = await buildExtra(item.i);
+            const prompt = t('fixPrompt')(findRegexSnap, replaceSnap, item.seg, extra, specHint);
+            let good = String(await apiChatCompletion(cfg, [{ role: 'user', content: prompt }], {
+                signal: abortCtrl.signal,
+                onChunk: (contentAcc, thinkLen) => {
+                    repairJob.streamChars = contentAcc.length;
+                    repairJob.thinkingChars = thinkLen;
+                    repairJob.statusText = t('rerolling')(item.i, contentAcc.length, thinkLen);
+                    notifyRepairJob();
+                },
+                onRetry: (attempt, maxRetry) => {
+                    repairJob.statusText = t('retrying')(attempt, maxRetry);
+                    notifyRepairJob();
+                },
+            })).trim();
+
+            if (good && good !== 'EMPTY') {
+                const firstCheck = validateAgainstRegex(good, findRegexSnap);
+                if (!firstCheck.ok) {
+                    repairJob.statusText = t('autoFixing')(item.i);
+                    notifyRepairJob();
+                    const fixupPrompt = [
+                        '你剛才修復輸出的狀態欄仍未通過正則驗證，導致無法在前端渲染，具體問題如下：',
+                        ...firstCheck.issues.map(iss => '- ' + iss),
+                        '',
+                        ...(specHint ? [specHint, ''] : []),
+                        '【正確正則】',
+                        findRegexSnap,
+                        '',
+                        '【你剛才的輸出（請在此基礎上精準修正上述問題）】',
+                        good,
+                        '',
+                        '要求：',
+                        '1. 只針對上述出錯標籤修正半形分隔符「|」數量或缺失標籤（少欄請依上下文補齊對應欄位，多出的「|」請合併或改為「·」），其餘已正確的標籤原樣保留！',
+                        '2. 只輸出修正後的完整狀態欄本體，不要解釋，不要加 ``` 代碼塊。',
+                    ].join('\n');
+                    try {
+                        const retryGood = String(await apiChatCompletion(cfg, [{ role: 'user', content: fixupPrompt }], {
+                            signal: abortCtrl.signal,
+                            onChunk: (contentAcc) => {
+                                repairJob.streamChars = contentAcc.length;
+                                notifyRepairJob();
+                            },
+                        })).trim();
+                        if (retryGood && retryGood !== 'EMPTY') {
+                            const secondCheck = validateAgainstRegex(retryGood, findRegexSnap);
+                            if (secondCheck.ok || secondCheck.issues.length <= firstCheck.issues.length) {
+                                good = retryGood;
+                            }
+                        }
+                    } catch (retryErr) {
+                        if (retryErr?.name === 'AbortError') throw retryErr;
+                        console.warn('[qrpick] reroll auto-fixup failed:', retryErr);
+                    }
+                }
+            }
+
+            if (!good || good === 'EMPTY') {
+                if (prevGood) {
+                    item.good = prevGood;
+                    item.err = prevErr;
+                    window.toastr?.warning?.(t('noResp'));
+                } else {
+                    item.good = '';
+                    item.err = good === 'EMPTY' ? 'EMPTY' : t('noResp');
+                }
+            } else {
+                item.good = good;
+                item.err = '';
+                item.editing = false;
+                item.findRegex = findRegexSnap;
+                item.replaceString = replaceSnap;
+            }
+            persistPendingDraft();
+            repairJob.done = 1;
+        } catch (e) {
+            if (e?.name === 'AbortError') {
+                aborted = true;
+                item.good = prevGood;
+                item.err = prevErr;
+            } else if (prevGood) {
+                item.good = prevGood;
+                item.err = prevErr;
+                window.toastr?.error?.(e.message);
+            } else {
+                item.good = '';
+                item.err = e.message;
+                persistPendingDraft();
+            }
+        } finally {
+            repairJob.running = false;
+            repairJob.abortCtrl = null;
+            repairJob.statusText = '';
+            notifyRepairJob();
+            if (aborted) window.toastr?.info?.(t('stoppedFix'));
+        }
+    };
+
     const renderPending = () => {
         const out = $('qrpick-capout');
         if (!out) return;
         const list = repairJob.pending;
-        if (!list.length) { out.innerHTML = `<span class="qrpick-dim">${esc(t('markNone'))}</span>`; return; }
+        if (!list.length) {
+            rightEl?.classList.remove('has-pending');
+            out.innerHTML = `<span class="qrpick-dim">${esc(t('markNone'))}</span>`;
+            return;
+        }
 
+        rightEl?.classList.add('has-pending');
+        const curFindRegex = (sel.cregex >= 0 ? groups[0].items[sel.cregex]?.findRegex : '') || '';
         const okCount = list.filter(x => x.good).length;
-        let html = `<div class="qrpick-capstat">${esc(t('pendingStat')(okCount, list.length))}</div>`;
-        html += '<div class="qrpick-caplist" style="max-height:240px">';
+        const actionBtnsHtml = `<button type="button" class="qrpick-applyfix-btn">${esc(t('applyFix'))}</button><button type="button" class="qrpick-dropfix-btn">${esc(t('dropFix'))}</button>`;
+        let html = `<div class="qrpick-pending-topbar">`
+            + `<div class="qrpick-capstat">${esc(t('pendingStat')(okCount, list.length))}</div>`
+            + `<div class="qrpick-row qrpick-pending-topbtns">${actionBtnsHtml}</div>`
+            + `</div>`;
+        html += '<div class="qrpick-caplist qrpick-pending-list">';
         list.forEach((x, k) => {
             if (x.good) {
+                const { oldHtml, newHtml } = buildFullDiffHtml(x.seg, x.good, esc);
+                const checkRes = validateAgainstRegex(x.good, x.findRegex || curFindRegex);
+                const validBadgeHtml = checkRes.ok
+                    ? `<div class="qrpick-valid-badge is-ok" data-v="${k}">${esc(t('validOk'))}</div>`
+                    : `<div class="qrpick-valid-badge is-warn" data-v="${k}">${esc(t('validFail')(checkRes.issues.join('；')))}</div>`;
                 html += `<div class="qrpick-diff" data-k="${k}">`
-                    + `<div class="qrpick-capidx">#${x.i}</div>`
-                    + `<div class="qrpick-diff-old">${esc(x.seg.slice(0, 220))}</div>`
+                    + `<div class="qrpick-diff-head">`
+                    + `<span class="qrpick-capidx">#${x.i}</span>`
+                    + `<div class="qrpick-diff-tools">`
+                    + `<button type="button" class="qrpick-reroll-btn" data-k="${k}">${esc(t('reroll'))}</button>`
+                    + `<button type="button" class="qrpick-editfix-btn" data-k="${k}">${esc(x.editing ? t('doneEdit') : t('editFix'))}</button>`
+                    + `</div>`
+                    + `</div>`
+                    + validBadgeHtml
+                    + `<div class="qrpick-diff-sec-label is-old">${esc(t('diffOldLabel')(x.seg.length))}</div>`
+                    + `<div class="qrpick-diff-old">${oldHtml}</div>`
                     + `<div class="qrpick-diff-arrow">↓</div>`
-                    + `<div class="qrpick-diff-new">${esc(x.good.slice(0, 220))}</div>`
-                    + `<label class="qrpick-diff-pick"><input type="checkbox" class="qrpick-pick" data-k="${k}" checked> ${esc(t('useThis'))}</label>`
+                    + `<div class="qrpick-diff-sec-label is-new" data-newlen="${k}">${esc(t('diffNewLabel')(x.good.length))}</div>`
+                    + (x.editing
+                        ? `<textarea class="qrpick-diff-ta" data-k="${k}" spellcheck="false">${esc(x.good)}</textarea>`
+                        : `<div class="qrpick-diff-new">${newHtml}</div>`)
                     + '</div>';
             } else {
-                html += `<div class="qrpick-caprow bad"><span class="qrpick-capidx">#${x.i}</span><span class="qrpick-capwhy">${esc(x.err || 'fail')}</span><span class="qrpick-capsnip">${esc(x.seg.slice(0, 80))}</span></div>`;
+                html += `<div class="qrpick-diff qrpick-diff-fail">`
+                    + `<div class="qrpick-diff-head">`
+                    + `<span class="qrpick-capidx">#${x.i}</span>`
+                    + `<span class="qrpick-capwhy">${esc(x.err || 'fail')}</span>`
+                    + `<button type="button" class="qrpick-reroll-btn" data-k="${k}">${esc(t('reroll'))}</button>`
+                    + `</div>`
+                    + `<div class="qrpick-diff-sec-label is-old">${esc(t('diffOldLabel')(x.seg.length))}</div>`
+                    + `<div class="qrpick-diff-old">${esc(x.seg)}</div>`
+                    + `</div>`;
             }
         });
         html += '</div>';
-        html += `<div class="qrpick-row"><button id="qrpick-applyfix">${esc(t('applyFix'))}</button><button id="qrpick-dropfix">${esc(t('dropFix'))}</button></div>`;
+        html += `<div class="qrpick-row qrpick-pending-actions">${actionBtnsHtml}</div>`;
         out.innerHTML = html;
+
+        out.querySelectorAll('.qrpick-diff-ta').forEach(ta => {
+            ta.style.height = Math.min(360, Math.max(140, ta.scrollHeight + 6)) + 'px';
+            ta.addEventListener('keydown', e => e.stopPropagation());
+            ta.addEventListener('input', () => {
+                const idx = Number(ta.dataset.k);
+                const item = repairJob.pending[idx];
+                if (item) {
+                    item.good = ta.value;
+                    persistPendingDraft();
+                    const badge = out.querySelector(`.qrpick-valid-badge[data-v="${idx}"]`);
+                    if (badge) {
+                        const res = validateAgainstRegex(item.good, item.findRegex || curFindRegex);
+                        badge.className = 'qrpick-valid-badge ' + (res.ok ? 'is-ok' : 'is-warn');
+                        badge.textContent = res.ok ? t('validOk') : t('validFail')(res.issues.join('；'));
+                    }
+                    const lenEl = out.querySelector(`.qrpick-diff-sec-label[data-newlen="${idx}"]`);
+                    if (lenEl) lenEl.textContent = t('diffNewLabel')(item.good.length);
+                }
+            });
+        });
     };
 
+    const replaceSegmentRobust = (fullText, needle, replacement) => {
+        if (!fullText || !needle) return { changed: false, text: fullText };
+        if (fullText.includes(needle)) {
+            return { changed: true, text: fullText.replace(needle, () => replacement) };
+        }
+        /* 處理 CRLF / LF 換行差異導致 includes 失敗的情況 */
+        const normNeedle = needle.replace(/\r\n/g, '\n');
+        if (fullText.includes('\r\n')) {
+            const crlfNeedle = normNeedle.replace(/\n/g, '\r\n');
+            if (fullText.includes(crlfNeedle)) {
+                return { changed: true, text: fullText.replace(crlfNeedle, () => replacement) };
+            }
+        }
+        const normFull = fullText.replace(/\r\n/g, '\n');
+        if (normFull.includes(normNeedle)) {
+            return { changed: true, text: normFull.replace(normNeedle, () => replacement) };
+        }
+        return { changed: false, text: fullText };
+    };
+
+    let applyingFix = false;
     const applyFix = async () => {
+        if (applyingFix) return;
         const out = $('qrpick-capout');
-        const picked = new Set([...out.querySelectorAll('.qrpick-pick:checked')].map(el => Number(el.dataset.k)));
+        if (!out) return;
+
+        /* 先把正在微調中的 textarea 最新內容同步回 pending */
+        out.querySelectorAll('.qrpick-diff-ta').forEach(ta => {
+            const idx = Number(ta.dataset.k);
+            if (repairJob.pending[idx]) {
+                repairJob.pending[idx].good = ta.value;
+            }
+        });
+
         const c = getContext();
         const chat = c.chat || [];
         const byMsg = new Map();
-        repairJob.pending.forEach((x, k) => {
-            if (!x.good || !picked.has(k)) return;
+        repairJob.pending.forEach((x) => {
+            if (!x.good) return;
             if (!byMsg.has(x.i)) byMsg.set(x.i, []);
             byMsg.get(x.i).push(x);
         });
 
+        applyingFix = true;
+        out.querySelectorAll('.qrpick-applyfix-btn').forEach(b => {
+            b.disabled = true;
+            b.textContent = t('savingFix');
+        });
+
         let fixed = 0;
-        for (const [i, items] of byMsg) {
-            const m = chat[i];
-            if (!m || !m.mes) continue;
-            let txt = m.mes;
-            for (const it2 of items) {
-                if (!txt.includes(it2.seg)) continue;
-                txt = txt.replace(it2.seg, it2.good);
-                fixed++;
+        const touchedIds = [];
+        try {
+            for (const [i, items] of byMsg) {
+                const m = chat[i];
+                if (!m || typeof m.mes !== 'string') continue;
+                let txt = m.mes;
+                let msgChanged = false;
+                for (const it2 of items) {
+                    let res = replaceSegmentRobust(txt, it2.rawSeg || it2.seg, it2.good);
+                    if (!res.changed && it2.rawSeg && it2.rawSeg !== it2.seg) {
+                        res = replaceSegmentRobust(txt, it2.seg, it2.good);
+                    }
+                    if (res.changed) {
+                        txt = res.text;
+                        msgChanged = true;
+                        fixed++;
+                    }
+                }
+                if (msgChanged && txt !== m.mes) {
+                    m.mes = txt;
+                    /* 同步更新 swipes[swipe_id]，否則酒館助手 / 數據庫 / 切換 swipe 或重整時會被舊 swipe 蓋回！ */
+                    if (Array.isArray(m.swipes)) {
+                        const sid = (typeof m.swipe_id === 'number' && m.swipe_id >= 0) ? m.swipe_id : 0;
+                        m.swipes[sid] = txt;
+                    } else if (m.swipe_id !== undefined) {
+                        m.swipes = [txt];
+                        m.swipe_id = 0;
+                    }
+                    /* 清除舊 display_text 快取，確保 updateMessageBlock 讀取最新 m.mes */
+                    if (m.extra && typeof m.extra === 'object' && 'display_text' in m.extra) {
+                        delete m.extra.display_text;
+                    }
+                    touchedIds.push(i);
+                }
             }
-            if (txt !== m.mes) {
-                m.mes = txt;
-                try { c.updateMessageBlock(i, m); } catch (e) { /* ignore */ }
+
+            /* 完整觸發 SillyTavern 原生編輯與酒館助手 (JS-Slash-Runner) 前端 HTML iframe 重繪事件鏈 */
+            for (const i of touchedIds) {
+                const m = chat[i];
+                if (!m) continue;
+                try {
+                    if (c.eventTypes?.MESSAGE_EDITED) {
+                        await c.eventSource?.emit?.(c.eventTypes.MESSAGE_EDITED, i);
+                    }
+                } catch (e) { console.warn('[qrpick] MESSAGE_EDITED emit error', e); }
+
+                try {
+                    c.updateMessageBlock?.(i, m, { rerenderMessage: true });
+                } catch (e) { console.warn('[qrpick] updateMessageBlock error', e); }
+
+                try {
+                    if (c.eventTypes?.MESSAGE_UPDATED) {
+                        await c.eventSource?.emit?.(c.eventTypes.MESSAGE_UPDATED, i);
+                    }
+                } catch (e) { console.warn('[qrpick] MESSAGE_UPDATED emit error', e); }
+
+                try {
+                    const renderEvt = m.is_user
+                        ? c.eventTypes?.USER_MESSAGE_RENDERED
+                        : c.eventTypes?.CHARACTER_MESSAGE_RENDERED;
+                    if (renderEvt) {
+                        await c.eventSource?.emit?.(renderEvt, i);
+                    }
+                } catch (e) { console.warn('[qrpick] MESSAGE_RENDERED emit error', e); }
             }
+
+            /* 雙保險寫入硬碟：先走 saveChatConditional，若酒館 isChatSaving 卡死超時則以 saveChatDirect 確保落地 */
+            if (touchedIds.length > 0) {
+                try {
+                    await c.saveChat?.();
+                } catch (e) {
+                    console.warn('[qrpick] c.saveChat failed', e);
+                }
+                if (!c.groupId && typeof saveChatDirect === 'function') {
+                    try {
+                        await saveChatDirect();
+                    } catch (e) {
+                        console.warn('[qrpick] saveChatDirect fallback failed', e);
+                    }
+                }
+            }
+
+            repairJob.pending = [];
+            persistPendingDraft();
+            repairJob.dismissedFloat = true;
+            updateFloatingBadge();
+            window.toastr?.[fixed ? 'success' : 'warning']?.(fixed ? t('fixDone')(fixed) : t('markNone'));
+            runCapture();
+        } finally {
+            applyingFix = false;
         }
-        await c.saveChat?.();
-        repairJob.pending = [];
-        repairJob.dismissedFloat = true;
-        updateFloatingBadge();
-        window.toastr?.[fixed ? 'success' : 'info']?.(fixed ? t('fixDone')(fixed) : t('markNone'));
-        runCapture();
     };
 
 
@@ -1724,13 +2356,14 @@ async function openPanel(openSettings = false) {
             if (!m || !m.mes) return;
             [...m.mes.matchAll(CORR_RE)].forEach(b => {
                 const inner = String(b[1] || '').trim();
-                if (inner) out.push({ i, seg: inner });
+                if (inner) out.push({ i, seg: inner, rawSeg: b[0] });
             });
         });
         return out;
     };
 
     const runCapture = () => {
+        rightEl?.classList.remove('has-pending');
         const out = $('qrpick-capout');
         if (!out) return;
         /* 保險：sel 無效時，若該卡有鎖定的正則就用它 */
@@ -1865,7 +2498,9 @@ async function openPanel(openSettings = false) {
     const curChatNow = getContext()?.chatId ?? null;
     if (!repairJob.running && repairJob.pending.length && repairJob.chatId && curChatNow && repairJob.chatId !== curChatNow) {
         repairJob.pending = [];
+        persistPendingDraft();
     }
+    restorePendingDraft(curChatNow);
 
     if (groups[0].items.length) {
         if (sel.cregex < 0) sel.cregex = 0;
@@ -1922,10 +2557,32 @@ async function openPanel(openSettings = false) {
     $('qrpick-mark')?.addEventListener('click', markDeformed);
     $('qrpick-fix')?.addEventListener('click', fixCorrection);
     $('qrpick-capout')?.addEventListener('click', ev => {
-        const t2 = ev.target;
-        if (t2 && t2.id === 'qrpick-applyfix') applyFix();
-        if (t2 && t2.id === 'qrpick-dropfix') {
+        const rerollBtn = ev.target.closest?.('.qrpick-reroll-btn');
+        if (rerollBtn) {
+            const idx = Number(rerollBtn.dataset.k);
+            rerollPendingItem(idx);
+            return;
+        }
+        const editBtn = ev.target.closest?.('.qrpick-editfix-btn');
+        if (editBtn) {
+            const idx = Number(editBtn.dataset.k);
+            const item = repairJob.pending[idx];
+            if (item) {
+                const ta = $('qrpick-capout')?.querySelector(`.qrpick-diff-ta[data-k="${idx}"]`);
+                if (ta) item.good = ta.value;
+                item.editing = !item.editing;
+                persistPendingDraft();
+                renderPending();
+            }
+            return;
+        }
+        if (ev.target.closest?.('#qrpick-applyfix, .qrpick-applyfix-btn')) {
+            applyFix();
+            return;
+        }
+        if (ev.target.closest?.('#qrpick-dropfix, .qrpick-dropfix-btn')) {
             repairJob.pending = [];
+            persistPendingDraft();
             repairJob.dismissedFloat = true;
             updateFloatingBadge();
             runCapture();
