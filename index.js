@@ -1,5 +1,5 @@
 import { getContext, extension_settings } from '../../../extensions.js';
-import { saveSettingsDebounced } from '../../../../script.js';
+import { saveSettingsDebounced, getRequestHeaders } from '../../../../script.js';
 
 const CFG_KEY = 'qrpick_custom_api';
 const LANG_KEY = 'qrpick_lang';
@@ -103,6 +103,13 @@ const I18N = {
         fixDone: n => `已修復 ${n} 段`,
         corrNone: '沒有 [correction] 段落',
         fixing: '修復中…',
+        fixProg: (cur, all, floor, chars, think) => `修復中 ${cur}/${all} (#${floor}${chars ? ` · ${chars}字` : think ? ` · 思考中 ${think}字` : ''})`,
+        retrying: (n, max) => `網路波動，重試中 (${n}/${max})…`,
+        stopFix: '停止修復',
+        stoppedFix: '已停止修復',
+        floatRunning: (cur, all, floor, chars, think) => `修復中 ${cur}/${all} · #${floor}${chars ? ` (${chars}字)` : think ? ' (思考中…)' : ''}`,
+        floatDone: (ok, all) => `修復完成 (${ok}/${all} 段可套用) · 點此查看`,
+        floatFail: '修復失敗 · 點此查看',
         fixFailed: n => `${n} 段修復失敗`,
         pendingStat: (ok, all) => `預覽：${ok}/${all} 段可修復（確認後才寫入）`,
         useThis: '採用',
@@ -111,7 +118,7 @@ const I18N = {
         ctxWbNone: '不帶世界書',
         ctxWb: '帶上世界書作參考',
         ctxWbSome: '帶上選取的世界書條目',
-        ctxWbAll: '改為帶上全部世界書（不限長度）',
+        ctxWbAll: '改為帶上當前卡全部世界書（僅啟用條目）',
         ctxRefTitle: '參考資料',
         refOrig: '【這一層的完整原文（參考）】',
         refWb: '【世界書設定（參考）】',
@@ -222,6 +229,13 @@ const I18N = {
         fixDone: n => `已修复 ${n} 段`,
         corrNone: '没有 [correction] 段落',
         fixing: '修复中…',
+        fixProg: (cur, all, floor, chars, think) => `修复中 ${cur}/${all} (#${floor}${chars ? ` · ${chars}字` : think ? ` · 思考中 ${think}字` : ''})`,
+        retrying: (n, max) => `网络波动，重试中 (${n}/${max})…`,
+        stopFix: '停止修复',
+        stoppedFix: '已停止修复',
+        floatRunning: (cur, all, floor, chars, think) => `修复中 ${cur}/${all} · #${floor}${chars ? ` (${chars}字)` : think ? ' (思考中…)' : ''}`,
+        floatDone: (ok, all) => `修复完成 (${ok}/${all} 段可套用) · 点此查看`,
+        floatFail: '修复失败 · 点此查看',
         fixFailed: n => `${n} 段修复失败`,
         pendingStat: (ok, all) => `预览：${ok}/${all} 段可修复（确认后才写入）`,
         useThis: '采用',
@@ -230,7 +244,7 @@ const I18N = {
         ctxWbNone: '不带世界书',
         ctxWb: '带上世界书作参考',
         ctxWbSome: '带上选取的世界书条目',
-        ctxWbAll: '改为带上全部世界书（不限长度）',
+        ctxWbAll: '改为带上当前卡全部世界书（仅启用条目）',
         ctxRefTitle: '参考资料',
         refOrig: '【这一层的完整原文（参考）】',
         refWb: '【世界书设定（参考）】',
@@ -341,6 +355,13 @@ const I18N = {
         fixDone: n => `Fixed ${n}`,
         corrNone: 'No [correction] blocks',
         fixing: 'Fixing…',
+        fixProg: (cur, all, floor, chars, think) => `Fixing ${cur}/${all} (#${floor}${chars ? ` · ${chars}c` : think ? ` · thinking` : ''})`,
+        retrying: (n, max) => `Retrying (${n}/${max})…`,
+        stopFix: 'Stop',
+        stoppedFix: 'Stopped',
+        floatRunning: (cur, all, floor, chars, think) => `Fixing ${cur}/${all} · #${floor}${chars ? ` (${chars}c)` : think ? ' (thinking…)' : ''}`,
+        floatDone: (ok, all) => `Repair done (${ok}/${all} ready) · View`,
+        floatFail: 'Repair failed · View',
         fixFailed: n => `${n} failed`,
         pendingStat: (ok, all) => `Preview: ${ok}/${all} fixable (nothing written yet)`,
         useThis: 'Use',
@@ -349,7 +370,7 @@ const I18N = {
         ctxWbNone: 'No world info',
         ctxWb: 'Include world info as reference',
         ctxWbSome: 'Selected entries',
-        ctxWbAll: 'Send all world info (no limit)',
+        ctxWbAll: 'All active entries in current card World Info',
         ctxRefTitle: 'Reference',
         refOrig: '[Full message for reference]',
         refWb: '[World info for reference]',
@@ -450,7 +471,7 @@ function cfgLoad() {
 
 function cfgSave(cfg) {
     const clean = {
-        base: String(cfg?.base ?? '').trim().replace(/\/+$/, ''),
+        base: normalizeBaseUrl(cfg?.base ?? ''),
         model: String(cfg?.model ?? '').trim(),
         key: String(cfg?.key ?? '').trim(),
     };
@@ -466,6 +487,367 @@ function cfgSave(cfg) {
             saveSettingsDebounced?.();
         }
     } catch { /* ignore */ }
+}
+
+function normalizeBaseUrl(raw) {
+    return String(raw ?? '')
+        .trim()
+        .replace(/\/+$/, '')
+        .replace(/\/chat\/completions$/i, '')
+        .replace(/\/models$/i, '')
+        .replace(/\/+$/, '');
+}
+
+function stHeaders() {
+    try {
+        const h = getRequestHeaders?.() || getContext()?.getRequestHeaders?.();
+        if (h && typeof h === 'object') return { ...h, 'Content-Type': 'application/json' };
+    } catch { /* ignore */ }
+    return { 'Content-Type': 'application/json' };
+}
+
+function isRetryableError(err) {
+    if (!err) return false;
+    if (err.name === 'AbortError') return false;
+    const msg = String(err.message || err);
+    return /failed to fetch|networkerror|load failed|network request failed|fetch failed|econnreset|etimedout|socket hang up|HTTP (429|502|503|504)\b/i.test(msg);
+}
+
+const sleepMs = (ms, signal) => new Promise((resolve, reject) => {
+    if (signal?.aborted) return reject(new DOMException('Aborted', 'AbortError'));
+    const timer = setTimeout(resolve, ms);
+    signal?.addEventListener('abort', () => {
+        clearTimeout(timer);
+        reject(new DOMException('Aborted', 'AbortError'));
+    }, { once: true });
+});
+
+function cleanModelOutput(raw) {
+    let txt = String(raw || '').trim();
+    const fence = txt.match(/^```[\w-]*\r?\n([\s\S]*?)\r?\n```$/);
+    if (fence) txt = fence[1].trim();
+    return txt;
+}
+
+async function readSseOrJson(res, onChunk) {
+    const ctype = (res.headers.get('content-type') || '').toLowerCase();
+    if (!ctype.includes('text/event-stream') && !res.body) {
+        const j = await res.json();
+        if (j?.error) throw new Error(j.error?.message || JSON.stringify(j.error));
+        return j?.choices?.[0]?.message?.content ?? '';
+    }
+
+    const reader = res.body?.getReader?.();
+    if (!reader) {
+        const raw = await res.text();
+        const j = JSON.parse(raw);
+        if (j?.error) throw new Error(j.error?.message || JSON.stringify(j.error));
+        return j?.choices?.[0]?.message?.content ?? '';
+    }
+
+    const decoder = new TextDecoder('utf-8');
+    let rawAll = '';
+    let buffer = '';
+    let accContent = '';
+    let accThinking = 0;
+    let sawSseData = false;
+
+    while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        const chunk = decoder.decode(value, { stream: true });
+        rawAll += chunk;
+        buffer += chunk;
+        const lines = buffer.split(/\r?\n/);
+        buffer = lines.pop() ?? '';
+
+        for (const line of lines) {
+            const trimmed = line.trim();
+            if (!trimmed || trimmed.startsWith(':')) continue;
+            if (!trimmed.startsWith('data:')) continue;
+            sawSseData = true;
+            const payload = trimmed.slice(5).trim();
+            if (!payload || payload === '[DONE]') continue;
+            try {
+                const parsed = JSON.parse(payload);
+                if (parsed?.error) {
+                    throw new Error(parsed.error?.message || JSON.stringify(parsed.error));
+                }
+                const choice = parsed?.choices?.[0];
+                const delta = choice?.delta || choice?.message || {};
+                const piece = delta?.content ?? '';
+                const reasonPiece = delta?.reasoning_content ?? delta?.reasoning ?? '';
+                if (piece) accContent += piece;
+                if (reasonPiece) accThinking += String(reasonPiece).length;
+                if (onChunk && (piece || reasonPiece)) {
+                    onChunk(accContent, accThinking);
+                }
+            } catch (e) {
+                if (e instanceof SyntaxError) continue;
+                throw e;
+            }
+        }
+    }
+
+    if (sawSseData) {
+        return accContent;
+    }
+
+    const trimmedAll = rawAll.trim();
+    if (!trimmedAll) return '';
+    let j;
+    try {
+        j = JSON.parse(trimmedAll);
+    } catch {
+        throw new Error(trimmedAll.slice(0, 200));
+    }
+    if (j?.error) throw new Error(j.error?.message || JSON.stringify(j.error));
+    const direct = j?.choices?.[0]?.message?.content ?? '';
+    if (direct && onChunk) onChunk(direct, 0);
+    return direct;
+}
+
+async function apiFetchModels(cfg) {
+    const base = normalizeBaseUrl(cfg?.base);
+    const key = String(cfg?.key || '').trim();
+    if (!base) throw new Error(t('needCfg'));
+
+    const parseModels = j => (Array.isArray(j) ? j : (j?.data || j?.models || []))
+        .map(x => (typeof x === 'string' ? x : (x?.id || x?.name || x?.model)))
+        .filter(Boolean);
+
+    const maxTries = 3;
+    let lastErr = null;
+    for (let attempt = 1; attempt <= maxTries; attempt++) {
+        try {
+            /* 1) 優先走酒館後端代理：徹底避開瀏覽器 CORS、手機跨網域與 Mixed Content 造成的 Failed to fetch */
+            const proxyRes = await fetch('/api/backends/chat-completions/status', {
+                method: 'POST',
+                headers: stHeaders(),
+                body: JSON.stringify({
+                    chat_completion_source: 'custom',
+                    custom_url: base,
+                    custom_include_headers: key ? JSON.stringify({ Authorization: 'Bearer ' + key }) : '',
+                }),
+            });
+            if (proxyRes.ok) {
+                const j = await proxyRes.json();
+                if (!j?.error) return parseModels(j);
+            }
+
+            /* 2) 後備：直接向 Base URL 請求 */
+            const directRes = await fetch(base + '/models', {
+                headers: key ? { Authorization: 'Bearer ' + key } : {},
+            });
+            if (!directRes.ok) throw new Error(`HTTP ${directRes.status}`);
+            const dj = await directRes.json();
+            return parseModels(dj);
+        } catch (e) {
+            lastErr = e;
+            if (attempt < maxTries && isRetryableError(e)) {
+                await sleepMs(900 * attempt);
+                continue;
+            }
+            throw e;
+        }
+    }
+    throw lastErr || new Error('Unknown error');
+}
+
+async function apiChatCompletion(cfg, messages, opts = {}) {
+    const base = normalizeBaseUrl(cfg?.base);
+    const model = String(cfg?.model || '').trim();
+    const key = String(cfg?.key || '').trim();
+    const { signal, onChunk, onRetry } = opts;
+    if (!base || !model) throw new Error(t('needCfg'));
+
+    const callViaBackend = async (useStream) => {
+        const res = await fetch('/api/backends/chat-completions/generate', {
+            method: 'POST',
+            headers: stHeaders(),
+            signal,
+            body: JSON.stringify({
+                chat_completion_source: 'custom',
+                custom_url: base,
+                custom_include_headers: key ? JSON.stringify({ Authorization: 'Bearer ' + key }) : '',
+                model,
+                messages,
+                stream: useStream,
+            }),
+        });
+        if (!res.ok) {
+            const errTxt = (await res.text().catch(() => '')).slice(0, 220);
+            throw new Error(`HTTP ${res.status}${errTxt ? ' ' + errTxt : ''}`);
+        }
+        return await readSseOrJson(res, onChunk);
+    };
+
+    const callDirect = async () => {
+        const res = await fetch(base + '/chat/completions', {
+            method: 'POST',
+            signal,
+            headers: {
+                'Content-Type': 'application/json',
+                ...(key ? { Authorization: 'Bearer ' + key } : {}),
+            },
+            body: JSON.stringify({ model, messages, stream: false }),
+        });
+        if (!res.ok) {
+            const errTxt = (await res.text().catch(() => '')).slice(0, 220);
+            throw new Error(`HTTP ${res.status}${errTxt ? ' ' + errTxt : ''}`);
+        }
+        const j = await res.json();
+        if (j?.error) throw new Error(j.error?.message || JSON.stringify(j.error));
+        return j?.choices?.[0]?.message?.content ?? '';
+    };
+
+    const maxTries = 3;
+    let lastErr = null;
+    for (let attempt = 1; attempt <= maxTries; attempt++) {
+        try {
+            let txt = '';
+            try {
+                /* 優先串流代理：持續有封包保活，不會被 Cloudflare / Nginx / 手機 5G 閒置 60 秒斷線 */
+                txt = await callViaBackend(true);
+            } catch (streamErr) {
+                if (streamErr?.name === 'AbortError') throw streamErr;
+                /* 若上游不支援 stream，自動退回非串流後端代理，再不行退回瀏覽器直連 */
+                try {
+                    txt = await callViaBackend(false);
+                } catch (nonStreamErr) {
+                    if (nonStreamErr?.name === 'AbortError') throw nonStreamErr;
+                    if (!isRetryableError(nonStreamErr)) throw nonStreamErr;
+                    txt = await callDirect();
+                }
+            }
+            txt = cleanModelOutput(txt);
+            if (!txt) throw new Error(t('noResp'));
+            return txt;
+        } catch (e) {
+            if (e?.name === 'AbortError') throw e;
+            lastErr = e;
+            if (attempt < maxTries && (isRetryableError(e) || e?.message === t('noResp'))) {
+                onRetry?.(attempt, maxTries - 1, e);
+                await sleepMs(1200 * attempt, signal);
+                continue;
+            }
+            throw e;
+        }
+    }
+    throw lastErr || new Error('Failed to fetch');
+}
+
+/* ── 背景修復任務單例（關掉視窗也能持續執行、懸浮顯示進度、重開視窗無縫接續） ── */
+const repairJob = {
+    running: false,
+    done: 0,
+    total: 0,
+    currentFloor: null,
+    streamChars: 0,
+    thinkingChars: 0,
+    statusText: '',
+    pending: [],
+    chatId: null,
+    abortCtrl: null,
+    dismissedFloat: false,
+    listeners: new Set(),
+};
+
+function notifyRepairJob() {
+    updateFloatingBadge();
+    repairJob.listeners.forEach(fn => {
+        try { fn(); } catch (e) { console.error('[qrpick] listener error', e); }
+    });
+}
+
+function updateFloatingBadge() {
+    const mainBtn = document.getElementById('qrpick-btn');
+    if (mainBtn) {
+        mainBtn.classList.toggle('qrpick-btn-busy', repairJob.running);
+    }
+
+    const dlgOpen = !!document.getElementById('qrpick-dialog');
+    let pill = document.getElementById('qrpick-float');
+
+    const curChatId = getContext()?.chatId ?? null;
+    if (!repairJob.running && repairJob.pending.length && repairJob.chatId && curChatId && repairJob.chatId !== curChatId) {
+        repairJob.pending = [];
+    }
+
+    const shouldShow = !dlgOpen && (
+        repairJob.running ||
+        (repairJob.pending.length > 0 && !repairJob.dismissedFloat)
+    );
+
+    if (!shouldShow) {
+        if (pill) pill.style.display = 'none';
+        return;
+    }
+
+    if (!pill) {
+        pill = document.createElement('div');
+        pill.id = 'qrpick-float';
+        pill.innerHTML = '<div class="qrpick-float-row">'
+            + '<span class="qrpick-float-dot"></span>'
+            + '<span class="qrpick-float-txt"></span>'
+            + '<span class="qrpick-float-x" title="✕">✕</span>'
+            + '</div>'
+            + '<div class="qrpick-float-bar"><div class="qrpick-float-fill"></div></div>';
+        pill.addEventListener('click', ev => {
+            if (ev.target.closest('.qrpick-float-x')) {
+                ev.stopPropagation();
+                repairJob.dismissedFloat = true;
+                pill.style.display = 'none';
+                return;
+            }
+            openPanel().catch(e => {
+                console.error('[qrpick] openPanel from float failed', e);
+                window.toastr?.error?.(t('openFail') + e.message);
+            });
+        });
+        document.body.appendChild(pill);
+    }
+
+    let skin = storeGet(SKIN_KEY) || 'violet';
+    if (!SKINS.some(s => s.id === skin)) skin = 'violet';
+    pill.dataset.skin = skin;
+    pill.classList.toggle('is-running', repairJob.running);
+
+    const txtEl = pill.querySelector('.qrpick-float-txt');
+    const xEl = pill.querySelector('.qrpick-float-x');
+    const barEl = pill.querySelector('.qrpick-float-bar');
+    const fillEl = pill.querySelector('.qrpick-float-fill');
+
+    if (repairJob.running) {
+        const cur = Math.min(repairJob.done + 1, Math.max(1, repairJob.total));
+        if (txtEl) {
+            txtEl.textContent = repairJob.statusText || t('floatRunning')(
+                cur,
+                repairJob.total,
+                repairJob.currentFloor ?? '?',
+                repairJob.streamChars,
+                repairJob.thinkingChars,
+            );
+        }
+        if (xEl) xEl.style.display = 'none';
+        if (barEl) barEl.style.display = '';
+        const pct = repairJob.total > 0
+            ? Math.min(98, Math.round(((repairJob.done + (repairJob.streamChars > 0 ? 0.45 : 0.12)) / repairJob.total) * 100))
+            : 20;
+        if (fillEl) fillEl.style.width = pct + '%';
+    } else {
+        const okCount = repairJob.pending.filter(x => x.good).length;
+        pill.classList.toggle('is-fail', okCount === 0);
+        if (txtEl) {
+            txtEl.textContent = okCount > 0
+                ? t('floatDone')(okCount, repairJob.pending.length)
+                : t('floatFail');
+        }
+        if (xEl) xEl.style.display = '';
+        if (barEl) barEl.style.display = 'none';
+    }
+
+    pill.style.display = 'flex';
 }
 
 const lockKey = () => {
@@ -634,11 +1016,21 @@ async function openPanel(openSettings = false) {
     html += `<div class="qrpick-settings-head"><span>${esc(t('settings'))}</span><span class="qrpick-settings-close" id="qrpick-settings-close">✕</span></div>`;
     html += `<div class="qrpick-set-title">${esc(t('apiSection'))}</div>`;
     html += `<input id="qrpick-base" placeholder="${esc(t('baseUrl'))}" value="${esc(cfg.base)}">`;
+    let cachedModels = [];
+    try {
+        const rawModels = storeGet('qrpick_models_list');
+        if (rawModels) {
+            const parsed = JSON.parse(rawModels);
+            if (Array.isArray(parsed)) cachedModels = parsed.filter(Boolean);
+        }
+    } catch { /* ignore */ }
+
     html += '<div class="qrpick-modelrow">';
     html += `<input id="qrpick-model" placeholder="${esc(t('model'))}" value="${esc(cfg.model)}" autocomplete="off">`;
+    html += `<button id="qrpick-model-toggle" type="button" title="${esc(t('model'))}" style="display:${cachedModels.length ? '' : 'none'}">▾</button>`;
     html += `<button id="qrpick-fetchmodels" type="button">${esc(t('fetchModels'))}</button>`;
     html += '</div>';
-    html += '<div class="qrpick-modellist" id="qrpick-modellist" style="display:none"></div>';
+    html += `<div class="qrpick-modellist" id="qrpick-modellist" style="display:none">${cachedModels.map(m => `<div class="qrpick-modelopt${m === cfg.model ? ' active' : ''}" data-m="${esc(m)}">${esc(m)}</div>`).join('')}</div>`;
     html += `<input id="qrpick-key" type="password" placeholder="${esc(t('apiKey'))}" value="${esc(cfg.key)}">`;
     html += `<div class="qrpick-row"><button id="qrpick-test">${esc(t('test'))}</button></div>`;
     html += `<div class="qrpick-set-title" style="margin-top:10px">${esc(t('scopeLabel'))}</div>`;
@@ -679,8 +1071,10 @@ async function openPanel(openSettings = false) {
     panel.dataset.skin = curSkin;
     panel.innerHTML = html;
     dlg.appendChild(panel);
+    document.querySelectorAll('#qrpick-dialog').forEach(old => old.remove());
     document.body.appendChild(dlg);
     dlg.showModal();
+    updateFloatingBadge();
 
     const $ = id => panel.querySelector('#' + id);
     const previewEl = $('qrpick-preview');
@@ -710,14 +1104,18 @@ async function openPanel(openSettings = false) {
             dlg.dataset.skin = curSkin;
             panel.dataset.skin = curSkin;
             panel.querySelectorAll('.qrpick-skinbtn').forEach(b => b.classList.toggle('active', b.dataset.skin === curSkin));
+            updateFloatingBadge();
         });
     });
+
+    let detachJobListener = null;
 
     panel.querySelectorAll('.qrpick-langbtn').forEach(btn => {
         btn.addEventListener('click', () => {
             saveCfg();
             lang = btn.dataset.lang;
             storeSet(LANG_KEY, lang);
+            detachJobListener?.();
             dlg.remove();
             openPanel(true);
         });
@@ -1047,9 +1445,6 @@ async function openPanel(openSettings = false) {
     /* ── 第三層：[correction] 包裝 + AI 修復 ── */
     const CORR_RE = /\[correction\]([\s\S]*?)\[\/correction\]/g;
 
-
-    let pending = [];
-
     const buildExtra = async (msgIdx) => {
         const wantOrig = storeGet('qrpick_ctx_orig') === '1';
         const wbref = storeGet('qrpick_wbref') || 'none';
@@ -1069,17 +1464,9 @@ async function openPanel(openSettings = false) {
         const dumpEntry = e => '■ ' + (e.comment || e.key?.[0] || ('#' + e.uid)) + NL + String(e.content || '');
 
         if (wantAll) {
-            /* ③ 帶全部世界書 */
-            const ctx = getContext();
-            const names = ctx.getWorldInfoNames?.() || [];
-            const all = [];
-            for (const n of names) {
-                try {
-                    const data = await ctx.loadWorldInfo(n);
-                    Object.values(data?.entries || {}).forEach(e => all.push(dumpEntry(e)));
-                } catch (e) { /* ignore */ }
-            }
-            if (all.length) out += NL + NL + t('refWb') + NL + all.join(NL + NL);
+            /* ③ 只帶「當前這張卡（當前選中世界書）」裡啟用中的條目，絕不掃描酒館裡其他 100+ 本無關世界書！ */
+            const activeEntries = wbEntries.filter(e => e && !e.disable);
+            if (activeEntries.length) out += NL + NL + t('refWb') + NL + activeEntries.map(dumpEntry).join(NL + NL);
         } else if (wantSome && wbPicked.size) {
             /* ② 帶勾選的部分條目 */
             const picked = [...wbPicked].sort((a, b) => a - b).map(i => wbEntries[i]).filter(Boolean);
@@ -1087,15 +1474,73 @@ async function openPanel(openSettings = false) {
         } else if (sel.wb >= 0 && wbEntries[sel.wb]) {
             /* ① 預設：帶前一頁選中的那一條（可選可不選） */
             out += NL + NL + t('refWb') + NL + dumpEntry(wbEntries[sel.wb]);
-        } else if (false && wbPicked.size) {
-            const picked = [...wbPicked].sort((a, b) => a - b).map(i => wbEntries[i]).filter(Boolean);
-            if (picked.length) out += NL + NL + t('refWb') + NL + picked.map(dumpEntry).join(NL + NL);
         }
 
         return out;
     };
 
+    const renderJobProgress = () => {
+        const fixBtn = $('qrpick-fix');
+        if (fixBtn) {
+            fixBtn.textContent = repairJob.running ? t('stopFix') : t('fix');
+            fixBtn.classList.toggle('is-stopping', repairJob.running);
+        }
+        if (statusEl) {
+            statusEl.textContent = repairJob.running ? (repairJob.statusText || t('fixing')) : '';
+        }
+        const out = $('qrpick-capout');
+        if (!out) return;
+
+        if (repairJob.running) {
+            const cur = Math.min(repairJob.done + 1, Math.max(1, repairJob.total));
+            const pct = repairJob.total > 0
+                ? Math.min(98, Math.round(((repairJob.done + (repairJob.streamChars > 0 ? 0.45 : 0.12)) / repairJob.total) * 100))
+                : 20;
+            const headTxt = repairJob.statusText || t('fixProg')(
+                cur,
+                repairJob.total,
+                repairJob.currentFloor ?? '?',
+                repairJob.streamChars,
+                repairJob.thinkingChars,
+            );
+            let html = `<div class="qrpick-progbox">`
+                + `<div class="qrpick-prog-top"><span class="qrpick-prog-spin"></span><span>${esc(headTxt)}</span></div>`
+                + `<div class="qrpick-prog-track"><div class="qrpick-prog-fill" style="width:${pct}%"></div></div>`
+                + `</div>`;
+            if (repairJob.pending.length) {
+                html += '<div class="qrpick-caplist" style="max-height:180px;margin-top:6px">';
+                repairJob.pending.forEach(x => {
+                    if (x.good) {
+                        html += `<div class="qrpick-caprow"><span class="qrpick-capidx">#${x.i}</span><span class="qrpick-ok">✓</span><span class="qrpick-capsnip">${esc(x.good.slice(0, 90))}</span></div>`;
+                    } else {
+                        html += `<div class="qrpick-caprow bad"><span class="qrpick-capidx">#${x.i}</span><span class="qrpick-capwhy">${esc(x.err || 'fail')}</span><span class="qrpick-capsnip">${esc(x.seg.slice(0, 70))}</span></div>`;
+                    }
+                });
+                html += '</div>';
+            }
+            out.innerHTML = html;
+            return;
+        }
+
+        if (repairJob.pending.length) {
+            renderPending();
+        } else {
+            runCapture();
+        }
+    };
+
+    const syncListener = () => {
+        if (!document.body.contains(dlg)) return;
+        renderJobProgress();
+    };
+    repairJob.listeners.add(syncListener);
+    detachJobListener = () => repairJob.listeners.delete(syncListener);
+
     const fixCorrection = async () => {
+        if (repairJob.running) {
+            repairJob.abortCtrl?.abort();
+            return;
+        }
         let targets = lastBad.filter(x => x.seg);
         if (!targets.length) {
             targets = collectCorrection();
@@ -1111,38 +1556,113 @@ async function openPanel(openSettings = false) {
             $('qrpick-gear').classList.add('active');
             return;
         }
+        saveCfg();
 
-        pending = [];
-        const out = $('qrpick-capout');
-
+        /* 去重待修目標並快照參考上下文設定，即使中途關閉視窗也能在背景完整跑完 */
+        const dedup = [];
         for (const { i, seg } of targets) {
-            if (!seg || pending.some(x => x.i === i && x.seg === seg)) continue;
-            say(t('fixing') + ` #${i}`);
-            let good = '';
-            try {
-                const extra = await buildExtra(i);
-                good = String(await callApi([{ role: 'user', content: t('fixPrompt')(it.findRegex, it.replaceString || '', seg, extra) }])).trim();
-            } catch (e) {
-                pending.push({ i, seg, good: '', err: e.message });
-                continue;
-            }
-            if (!good) { pending.push({ i, seg, good: '', err: t('noResp') }); continue; }
-            if (good === 'EMPTY') { pending.push({ i, seg, good: '', err: 'EMPTY' }); continue; }
-            pending.push({ i, seg, good, err: '' });
+            if (!seg || dedup.some(x => x.i === i && x.seg === seg)) continue;
+            dedup.push({ i, seg });
         }
-        say('');
-        renderPending();
+        if (!dedup.length) { window.toastr?.info?.(t('hintCorr')); return; }
+
+        const findRegexSnap = it.findRegex;
+        const replaceSnap = it.replaceString || '';
+        const abortCtrl = new AbortController();
+
+        repairJob.running = true;
+        repairJob.done = 0;
+        repairJob.total = dedup.length;
+        repairJob.currentFloor = dedup[0].i;
+        repairJob.streamChars = 0;
+        repairJob.thinkingChars = 0;
+        repairJob.pending = [];
+        repairJob.chatId = getContext()?.chatId ?? null;
+        repairJob.abortCtrl = abortCtrl;
+        repairJob.dismissedFloat = false;
+        repairJob.statusText = t('fixProg')(1, dedup.length, dedup[0].i, 0, 0);
+        notifyRepairJob();
+
+        let aborted = false;
+        try {
+            for (let idx = 0; idx < dedup.length; idx++) {
+                const { i, seg } = dedup[idx];
+                repairJob.currentFloor = i;
+                repairJob.streamChars = 0;
+                repairJob.thinkingChars = 0;
+                repairJob.statusText = t('fixProg')(idx + 1, dedup.length, i, 0, 0);
+                notifyRepairJob();
+
+                let good = '';
+                try {
+                    const extra = await buildExtra(i);
+                    const prompt = t('fixPrompt')(findRegexSnap, replaceSnap, seg, extra);
+                    good = String(await apiChatCompletion(cfg, [{ role: 'user', content: prompt }], {
+                        signal: abortCtrl.signal,
+                        onChunk: (contentAcc, thinkLen) => {
+                            repairJob.streamChars = contentAcc.length;
+                            repairJob.thinkingChars = thinkLen;
+                            repairJob.statusText = t('fixProg')(idx + 1, dedup.length, i, contentAcc.length, thinkLen);
+                            notifyRepairJob();
+                        },
+                        onRetry: (attempt, maxRetry) => {
+                            repairJob.statusText = t('retrying')(attempt, maxRetry);
+                            notifyRepairJob();
+                        },
+                    })).trim();
+                } catch (e) {
+                    if (e?.name === 'AbortError') {
+                        aborted = true;
+                        break;
+                    }
+                    repairJob.pending.push({ i, seg, good: '', err: e.message });
+                    repairJob.done = idx + 1;
+                    notifyRepairJob();
+                    continue;
+                }
+
+                if (!good) {
+                    repairJob.pending.push({ i, seg, good: '', err: t('noResp') });
+                } else if (good === 'EMPTY') {
+                    repairJob.pending.push({ i, seg, good: '', err: 'EMPTY' });
+                } else {
+                    repairJob.pending.push({ i, seg, good, err: '' });
+                }
+                repairJob.done = idx + 1;
+                notifyRepairJob();
+            }
+        } finally {
+            repairJob.running = false;
+            repairJob.abortCtrl = null;
+            repairJob.statusText = '';
+            notifyRepairJob();
+
+            if (aborted) {
+                window.toastr?.info?.(t('stoppedFix'));
+                if (!repairJob.pending.length && document.body.contains(dlg)) {
+                    runCapture();
+                }
+            } else if (!document.getElementById('qrpick-dialog') && repairJob.pending.length) {
+                const okCount = repairJob.pending.filter(x => x.good).length;
+                if (okCount > 0) {
+                    window.toastr?.success?.(t('floatDone')(okCount, repairJob.pending.length));
+                } else {
+                    window.toastr?.warning?.(t('floatFail'));
+                }
+            }
+        }
     };
 
     const renderPending = () => {
         const out = $('qrpick-capout');
         if (!out) return;
-        if (!pending.length) { out.innerHTML = `<span class="qrpick-dim">${esc(t('markNone'))}</span>`; return; }
+        const list = repairJob.pending;
+        if (!list.length) { out.innerHTML = `<span class="qrpick-dim">${esc(t('markNone'))}</span>`; return; }
 
-        const okCount = pending.filter(x => x.good).length;
-        let html = `<div class="qrpick-capstat">${esc(t('pendingStat')(okCount, pending.length))}</div>`;
+        const okCount = list.filter(x => x.good).length;
+        let html = `<div class="qrpick-capstat">${esc(t('pendingStat')(okCount, list.length))}</div>`;
         html += '<div class="qrpick-caplist" style="max-height:240px">';
-        pending.forEach((x, k) => {
+        list.forEach((x, k) => {
             if (x.good) {
                 html += `<div class="qrpick-diff" data-k="${k}">`
                     + `<div class="qrpick-capidx">#${x.i}</div>`
@@ -1166,7 +1686,7 @@ async function openPanel(openSettings = false) {
         const c = getContext();
         const chat = c.chat || [];
         const byMsg = new Map();
-        pending.forEach((x, k) => {
+        repairJob.pending.forEach((x, k) => {
             if (!x.good || !picked.has(k)) return;
             if (!byMsg.has(x.i)) byMsg.set(x.i, []);
             byMsg.get(x.i).push(x);
@@ -1188,7 +1708,9 @@ async function openPanel(openSettings = false) {
             }
         }
         await c.saveChat?.();
-        pending = [];
+        repairJob.pending = [];
+        repairJob.dismissedFloat = true;
+        updateFloatingBadge();
         window.toastr?.[fixed ? 'success' : 'info']?.(fixed ? t('fixDone')(fixed) : t('markNone'));
         runCapture();
     };
@@ -1340,10 +1862,18 @@ async function openPanel(openSettings = false) {
         out.innerHTML = html;
     };
 
+    const curChatNow = getContext()?.chatId ?? null;
+    if (!repairJob.running && repairJob.pending.length && repairJob.chatId && curChatNow && repairJob.chatId !== curChatNow) {
+        repairJob.pending = [];
+    }
+
     if (groups[0].items.length) {
         if (sel.cregex < 0) sel.cregex = 0;
         show('cregex', sel.cregex);
         runCapture();
+    }
+    if (repairJob.running || repairJob.pending.length) {
+        renderJobProgress();
     }
 
 
@@ -1394,7 +1924,12 @@ async function openPanel(openSettings = false) {
     $('qrpick-capout')?.addEventListener('click', ev => {
         const t2 = ev.target;
         if (t2 && t2.id === 'qrpick-applyfix') applyFix();
-        if (t2 && t2.id === 'qrpick-dropfix') { pending = []; runCapture(); }
+        if (t2 && t2.id === 'qrpick-dropfix') {
+            repairJob.pending = [];
+            repairJob.dismissedFloat = true;
+            updateFloatingBadge();
+            runCapture();
+        }
     });
 
     panel.querySelector('.qrpick-list').addEventListener('click', ev => {
@@ -1446,13 +1981,13 @@ async function openPanel(openSettings = false) {
             });
         }
         if (sel[gid] >= 0) show(gid, sel[gid]);
-        if (gid === 'cregex') runCapture();
+        if (gid === 'cregex' && !repairJob.running && !repairJob.pending.length) runCapture();
     });
 
     if (groups[0].items.length === 0 && groups[1].items.length) show('wb', sel.wb);
 
     const readCfg = () => ({
-        base: ($('qrpick-base')?.value || '').trim().replace(/\/+$/, ''),
+        base: normalizeBaseUrl($('qrpick-base')?.value || ''),
         model: ($('qrpick-model')?.value || '').trim(),
         key: ($('qrpick-key')?.value || '').trim(),
     });
@@ -1479,17 +2014,34 @@ async function openPanel(openSettings = false) {
 
     const callApi = async messages => {
         const c = readCfg();
-        if (!c.base || !c.model) throw new Error(t('needCfg'));
-        const res = await fetch(c.base + '/chat/completions', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', ...(c.key ? { Authorization: 'Bearer ' + c.key } : {}) },
-            body: JSON.stringify({ model: c.model, messages, stream: false }),
+        return await apiChatCompletion(c, messages, {
+            onRetry: (attempt, maxRetry) => say(t('retrying')(attempt, maxRetry)),
         });
-        if (!res.ok) throw new Error(`HTTP ${res.status} ${(await res.text()).slice(0, 200)}`);
-        const j = await res.json();
-        const txt = j?.choices?.[0]?.message?.content;
-        if (!txt) throw new Error(t('noResp'));
-        return txt;
+    };
+
+    const openModelList = (filterText = '') => {
+        const dl = $('qrpick-modellist');
+        if (!dl || !dl.children.length) return;
+        const cur = ($('qrpick-model')?.value || '').trim();
+        const q = filterText.trim().toLowerCase();
+        let vis = 0;
+        let activeEl = null;
+        [...dl.children].forEach(el => {
+            const m = el.dataset.m || '';
+            const show = !q || m.toLowerCase().includes(q);
+            el.style.display = show ? '' : 'none';
+            const isCur = m === cur;
+            el.classList.toggle('active', isCur);
+            if (isCur && show) activeEl = el;
+            if (show) vis++;
+        });
+        dl.style.display = vis ? 'block' : 'none';
+        if (vis) {
+            requestAnimationFrame(() => {
+                if (activeEl) activeEl.scrollIntoView({ block: 'nearest' });
+                dl.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+            });
+        }
     };
 
     $('qrpick-fetchmodels')?.addEventListener('click', async () => {
@@ -1497,21 +2049,21 @@ async function openPanel(openSettings = false) {
         if (!c.base) { window.toastr?.warning?.(t('needCfg')); return; }
         say(t('fetching'));
         try {
-            const res = await fetch(c.base + '/models', {
-                headers: c.key ? { Authorization: 'Bearer ' + c.key } : {},
-            });
-            if (!res.ok) throw new Error('HTTP ' + res.status);
-            const j = await res.json();
-            const arr = (j?.data || j?.models || []).map(x => x.id || x.name || x.model).filter(Boolean);
-            const dl = $('qrpick-modellist');
-            if (dl) {
-                dl.innerHTML = arr.map(m => `<div class="qrpick-modelopt" data-m="${esc(m)}">${esc(m)}</div>`).join('');
-                dl.style.display = arr.length ? 'block' : 'none';
-            }
+            const arr = await apiFetchModels(c);
+            storeSet('qrpick_models_list', JSON.stringify(arr));
+            const toggleBtn = $('qrpick-model-toggle');
+            if (toggleBtn) toggleBtn.style.display = arr.length ? '' : 'none';
             if (arr.length && !readCfg().model) {
                 $('qrpick-model').value = arr[0];
             }
+            const dl = $('qrpick-modellist');
+            if (dl) {
+                const cur = ($('qrpick-model')?.value || '').trim();
+                dl.innerHTML = arr.map(m => `<div class="qrpick-modelopt${m === cur ? ' active' : ''}" data-m="${esc(m)}">${esc(m)}</div>`).join('');
+            }
             saveCfg();
+            if (arr.length) openModelList('');
+            else if (dl) dl.style.display = 'none';
             say(t('modelsOk')(arr.length));
             window.toastr?.success?.(t('modelsOk')(arr.length));
         } catch (e) {
@@ -1520,21 +2072,22 @@ async function openPanel(openSettings = false) {
         }
     });
 
-    $('qrpick-model')?.addEventListener('focus', () => {
+    $('qrpick-model-toggle')?.addEventListener('click', ev => {
+        ev.stopPropagation();
         const dl = $('qrpick-modellist');
-        if (dl && dl.children.length) dl.style.display = 'block';
+        if (!dl || !dl.children.length) return;
+        if (dl.style.display === 'block') dl.style.display = 'none';
+        else openModelList('');
+    });
+
+    $('qrpick-model')?.addEventListener('focus', () => {
+        openModelList('');
+    });
+    $('qrpick-model')?.addEventListener('click', () => {
+        openModelList('');
     });
     $('qrpick-model')?.addEventListener('input', () => {
-        const dl = $('qrpick-modellist');
-        if (!dl) return;
-        const q = $('qrpick-model').value.trim().toLowerCase();
-        let vis = 0;
-        [...dl.children].forEach(el => {
-            const show = !q || el.dataset.m.toLowerCase().includes(q);
-            el.style.display = show ? '' : 'none';
-            if (show) vis++;
-        });
-        dl.style.display = vis ? 'block' : 'none';
+        openModelList($('qrpick-model')?.value || '');
     });
 
     $('qrpick-modellist')?.addEventListener('click', ev => {
@@ -1544,6 +2097,13 @@ async function openPanel(openSettings = false) {
         if (inp) inp.value = opt.dataset.m;
         $('qrpick-modellist').style.display = 'none';
         saveCfg();
+    });
+
+    settingsEl?.addEventListener('click', ev => {
+        const dl = $('qrpick-modellist');
+        if (!dl || dl.style.display === 'none') return;
+        if (ev.target.closest('#qrpick-model, #qrpick-model-toggle, #qrpick-fetchmodels, #qrpick-modellist')) return;
+        dl.style.display = 'none';
     });
 
     $('qrpick-test').addEventListener('click', async () => {
@@ -1562,8 +2122,10 @@ async function openPanel(openSettings = false) {
 
     const close = async () => {
         saveCfg();
+        detachJobListener?.();
         try { dlg.close(); } catch { /* ignore */ }
         dlg.remove();
+        updateFloatingBadge();
     };
 
     $('qrpick-x').addEventListener('click', () => close(false));
